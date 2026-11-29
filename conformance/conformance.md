@@ -104,7 +104,7 @@ code. All article text, companies, tickers, ISINs, keys and secrets in the kit a
 |---|---|---|---|
 | E-01 | Unknown enum value | `fixtures/errors/validation-enum.json` | ValidationFailedError (apiKind validation_failed): status 400, code VALIDATION_FAILED, errors[0].field "eventTypes[0]" with allowedValues, requestId echoed; not retried. |
 | E-02 | Several invalid fields at once | `fixtures/errors/validation-multiple.json` | One error with every entry of errors[] exposed (field, issue, allowedValues where given); detail "N request fields are not valid." |
-| E-03 | Unknown field in the query language | `fixtures/errors/validation-query-language.json` | VALIDATION_FAILED with errors[].field "query". |
+| E-03 | Unknown field in the query language | `fixtures/errors/validation-query-language.json` | VALIDATION_FAILED with errors[].field "badQuery". |
 | E-04 | Empty languages array | `fixtures/errors/validation-empty-languages.json` | VALIDATION_FAILED on languages (the client may also reject [] locally). |
 | E-05 | Unknown include value on a GET lookup | `fixtures/errors/validation-include-query.json` | VALIDATION_FAILED on include with allowedValues. |
 | E-06 | companies.search without q and ids | `fixtures/errors/companies-neither.json` | VALIDATION_FAILED with errors on q and ids. |

@@ -264,9 +264,10 @@ or a value that is not an array, is a `VALIDATION_FAILED` and the connection is 
 `allowedValues` (`ws-sessions/validation-failed-source-type.json`).
 
 Order of handling: unreadable JSON → error in v2 form; ping on the wrong route → `PING_ON_DEFAULT_ROUTE`;
-admission (`connection.admitted`); validation (failure closes the connection); enriched only: an initial search
-(failure: `SEARCH_FAILED`, then closed). A later subscribe on the same connection replaces the first and runs the
-initial push again.
+admission (`connection.admitted`); validation (failure closes the connection); the query check: on enriched the
+initial search, on raw the query is compiled as it will be stored (failure on both: `SEARCH_FAILED` with the query
+error as `message`, e.g. `Unexpected end of input` for `Tesla AND`, then closed; nothing is stored). A later
+subscribe on the same connection replaces the first and runs the initial push again.
 
 ### 3.3 Frames
 

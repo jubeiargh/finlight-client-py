@@ -13,6 +13,8 @@
 - contract.md 2.3 and 2.4: the article lookups no longer "reach every article". By id and by link, an article
   from a custom source needs the custom-source grant, and the article must lie in the plan's date window;
   otherwise 404 `NOT_FOUND`, the same as an unknown article. Wire shapes are unchanged.
+- conformance.md E-03: the expected `errors[].field` is `badQuery`, as in the fixture, contract.md 2.8 and the
+  server (the text said `query`). Text only, the fixture is unchanged.
 
 ## 3.0.0-rc.5 (2026-11-24)
 
