@@ -45,6 +45,8 @@ def test_search_shape_errors_are_local(offline: FinlightClient, bad: dict[str, A
         lambda c: c.companies.get_many([0]),
         lambda c: c.companies.get_many([True]),
         lambda c: c.companies.get_many("1,2"),
+        lambda c: c.companies.search(""),  # q xor ids: neither is a 400
+        lambda c: c.companies.search(" \t\n"),  # the server trims q
         lambda c: c.companies.search("x" * 201),
         lambda c: c.companies.search("AAPL", mic="X" * 33),
         lambda c: c.companies.get("900001"),
@@ -159,6 +161,8 @@ def test_validation_errors_name_the_param(offline: FinlightClient) -> None:
         (lambda: offline.articles.get("id", include=["a", "b", "c", "d"]), "include"),
         (lambda: offline.companies.get_many([]), "ids"),
         (lambda: offline.companies.search("x" * 201), "q"),
+        (lambda: offline.companies.search(""), "q"),
+        (lambda: offline.companies.search("  "), "q"),
         (lambda: offline.stream(takeover="yes"), "takeover"),
     ]
     for call, param in cases:

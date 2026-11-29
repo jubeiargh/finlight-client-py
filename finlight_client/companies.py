@@ -38,6 +38,9 @@ class CompaniesService:
         """
         if not isinstance(q, str):
             raise FinlightValidationError("q must be a string", param="q")
+        if not q.strip():
+            # The server trims q: empty or only whitespace is "neither q nor ids", a 400 that costs a credit.
+            raise FinlightValidationError("q must not be empty", param="q")
         if len(q) > 200:
             raise FinlightValidationError("q takes at most 200 characters", param="q")
         query = [("q", q)]
