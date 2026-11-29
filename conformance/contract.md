@@ -145,6 +145,7 @@ Numbers are JSON numbers and are not rounded.
 
 `GET /v3/companies?q=<text>&mic=<mic>` or `GET /v3/companies?ids=<id>,<id>`:
 - Exactly one of `q` (at most 200 characters) or `ids` (1 to 10 comma-joined integers). Neither or both: 400.
+  A `q` that is empty or only whitespace counts as not given.
 - `mic` narrows a `q` lookup; it does not change the ranking.
 - At most 10 results, no pagination. Unknown ids are left out. Result order is not guaranteed.
 - 200 `{"companies": CompanyRecord[]}`.
