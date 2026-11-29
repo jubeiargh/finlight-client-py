@@ -1,0 +1,16 @@
+# Same bytes on every platform: text files are stored and checked out with LF, also on Windows with
+# core.autocrlf=true (the contract kit's MANIFEST checksums, README checks and linters depend on it).
+* text=auto eol=lf
+
+# Binary files: never normalized.
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.ico   binary
+*.webp  binary
+*.pdf   binary
+*.zip   binary
+*.gz    binary
+*.tgz   binary
+*.whl   binary
