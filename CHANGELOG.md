@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.0.0 (unreleased)
+## 3.0.0 (2026-11-29)
 
 **Breaking release.** 3.0.0 speaks only the finlight API v3 (REST `/v3`, WebSocket `payloadVersion` 3,
 v3 webhooks). Code written for 2.x does not run unchanged. To stay on 2.x, pin `finlight-client<3`.
