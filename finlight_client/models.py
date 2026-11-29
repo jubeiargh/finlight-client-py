@@ -220,7 +220,7 @@ class ArticleResponse(BaseModel):
 
 class Source(BaseModel):
     domain: str
-    isContentAvailable: bool
+    isContentAvailable: bool = False  # omitted by the API for keys without content access
     isDefaultSource: bool
 
 
