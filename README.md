@@ -1,5 +1,9 @@
 # Finlight Client – Python Library
 
+> **2.x speaks finlight API v2.** The current major version, 3.x, speaks API v3 only and has a different API.
+> New projects should use 3.x: see the [repository](https://github.com/jubeiargh/finlight-client-py) and the
+> [migration guide](https://docs.finlight.me/migration/v2-to-v3). To stay on 2.x, install `finlight-client<3`.
+
 A Python client library for interacting with the [Finlight News API](https://finlight.me).
 Finlight delivers real-time and historical financial news articles, enriched with sentiment analysis, company tagging, and market metadata. This library makes it easy to integrate Finlight into your Python applications.
 
@@ -25,7 +29,7 @@ Finlight delivers real-time and historical financial news articles, enriched wit
 ## 📦 Installation
 
 ```bash
-pip install finlight-client
+pip install "finlight-client<3"
 ```
 
 ---
@@ -300,14 +304,14 @@ webhook_service = WebhookService()
 @app.route('/webhook', methods=['POST'])
 def webhook():
     raw_body = request.get_data(as_text=True)
-    signature = request.headers.get('X-Webhook-Signature')
+    signature = request.headers.get('X-Webhook-Signature', '')
     timestamp = request.headers.get('X-Webhook-Timestamp')
 
     try:
         article = webhook_service.construct_event(
             raw_body,
             signature,
-            os.getenv('WEBHOOK_SECRET'),
+            os.environ['WEBHOOK_SECRET'],
             timestamp
         )
         print(f"📨 New article: {article.title}")
