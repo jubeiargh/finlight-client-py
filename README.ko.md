@@ -94,7 +94,8 @@ companies = client.companies.search("NVDA", mic="XNAS")   # at most 10, no pages
 companies = client.companies.get_many([4821, 1001])
 company = client.companies.get(4821)                      # the SDK keeps no cache
 info = cache_info(company)                                # etag, cache_control
-again = client.companies.get(4821, if_none_match=info.etag)  # None on 304 (not modified)
+if info is not None and info.etag is not None:
+    again = client.companies.get(4821, if_none_match=info.etag)  # None on 304 (not modified)
 
 sources = client.sources.list()
 ```
