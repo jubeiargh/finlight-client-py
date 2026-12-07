@@ -168,7 +168,7 @@ asyncio.run(main())
   ストリームにはありません。`raw_stream` は `RawFilters` の 6 つの raw フィルタと `include_updates`、
   `client_nonce` だけを受け取り、それ以外（`include` を含む）は `FinlightValidationError` になり、
   型チェッカーも指摘します。
-  3.0 からの変更：`language` は `languages`（リスト）になり、`stream` の `exclude_empty_content` は
+  3.1 での変更：`language` は `languages`（リスト）になり、`stream` の `exclude_empty_content` は
   `has_content` になりました。古い名前は接続前に `FinlightValidationError` になります。
 - `client_nonce` を指定すると、ストリームのすべての接続でその値を送ります。指定しない場合は SDK が
   接続ごとに 1 つ作ります。

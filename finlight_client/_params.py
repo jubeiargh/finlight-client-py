@@ -87,48 +87,48 @@ class ArticleFilters(TypedDict, total=False):
     ``None`` means "not set". ``False``, ``0`` and empty lists are values and are sent as given.
     """
 
-    query: str
-    sources: Sequence[str]
-    opt_in_sources: Sequence[str]
-    exclude_sources: Sequence[str]
-    source_types: Sequence[str]
-    exclude_source_types: Sequence[str]
-    languages: Sequence[str]
-    tickers: Sequence[str]
-    countries: Sequence[str]
-    categories: Sequence[str]
-    has_content: bool
-    roles: Sequence[str]
-    min_relevance: float
-    sectors: Sequence[str]
-    company_countries: Sequence[str]
-    exchanges: Sequence[str]
-    event_types: Sequence[str]
-    event_directions: Sequence[str]
-    min_importance: str
+    query: Optional[str]
+    sources: Optional[Sequence[str]]
+    opt_in_sources: Optional[Sequence[str]]
+    exclude_sources: Optional[Sequence[str]]
+    source_types: Optional[Sequence[str]]
+    exclude_source_types: Optional[Sequence[str]]
+    languages: Optional[Sequence[str]]
+    tickers: Optional[Sequence[str]]
+    countries: Optional[Sequence[str]]
+    categories: Optional[Sequence[str]]
+    has_content: Optional[bool]
+    roles: Optional[Sequence[str]]
+    min_relevance: Optional[float]
+    sectors: Optional[Sequence[str]]
+    company_countries: Optional[Sequence[str]]
+    exchanges: Optional[Sequence[str]]
+    event_types: Optional[Sequence[str]]
+    event_directions: Optional[Sequence[str]]
+    min_importance: Optional[str]
 
 
 class RawFilters(TypedDict, total=False):
     """The filters raw takes (raw is delivered before tagging): a subset of :class:`ArticleFilters`."""
 
-    query: str
-    sources: Sequence[str]
-    exclude_sources: Sequence[str]
-    source_types: Sequence[str]
-    exclude_source_types: Sequence[str]
-    languages: Sequence[str]
+    query: Optional[str]
+    sources: Optional[Sequence[str]]
+    exclude_sources: Optional[Sequence[str]]
+    source_types: Optional[Sequence[str]]
+    exclude_source_types: Optional[Sequence[str]]
+    languages: Optional[Sequence[str]]
 
 
 class SearchChannel(TypedDict, total=False):
     """The keys only a search has."""
 
-    from_: TimeValue
-    to: TimeValue
-    order_by: str
-    order: str
-    limit: int
-    cursor: str
-    include: Sequence[str]
+    from_: Optional[TimeValue]
+    to: Optional[TimeValue]
+    order_by: Optional[str]
+    order: Optional[str]
+    limit: Optional[int]
+    cursor: Optional[str]
+    include: Optional[Sequence[str]]
 
 
 class SearchParams(ArticleFilters, SearchChannel, total=False):
@@ -139,17 +139,17 @@ class StreamParams(ArticleFilters, total=False):
     """Keyword arguments of ``client.stream``: the filters plus ``include``, ``include_updates`` and
     ``client_nonce`` (sent on every connection of the stream; the SDK makes one per connection otherwise)."""
 
-    include: Sequence[str]
-    include_updates: bool
-    client_nonce: str
+    include: Optional[Sequence[str]]
+    include_updates: Optional[bool]
+    client_nonce: Optional[str]
 
 
 class RawStreamParams(RawFilters, total=False):
     """Keyword arguments of ``client.raw_stream``: the raw filters plus ``include_updates`` and
     ``client_nonce``. Raw has no ``include``."""
 
-    include_updates: bool
-    client_nonce: str
+    include_updates: Optional[bool]
+    client_nonce: Optional[str]
 
 
 # --------------------------------------------------------------------------

@@ -164,7 +164,7 @@ asyncio.run(main())
   and `client_nonce` (`StreamParams`). `from_`, `to`, `order_by`, `order`, `limit` and `cursor` do not exist
   on a stream. `raw_stream` takes only the six raw filters of `RawFilters` plus `include_updates` and
   `client_nonce`; the others (and `include`) raise `FinlightValidationError`, and a type checker flags them.
-  From 3.0: `language` is now `languages` (a list), and on `stream` `exclude_empty_content` is now
+  Changed in 3.1: `language` is now `languages` (a list), and on `stream` `exclude_empty_content` is now
   `has_content`. The old names raise `FinlightValidationError` before anything is dialed.
 - `client_nonce`, when you set it, is sent on every connection of the stream. Otherwise the SDK makes
   one per connection.

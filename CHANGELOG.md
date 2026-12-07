@@ -4,7 +4,7 @@
 
 The stream takes the same filters as search. Only the renamed stream filters break; everything else is additive.
 
-Contract kit: 3.1.0-rc.2. Built and tested against the finlight API v3 contract kit 3.1.0-rc.2.
+Built and tested against the finlight API v3 contract kit 3.1.0-rc.2.
 
 ### Breaking
 
@@ -24,9 +24,9 @@ Contract kit: 3.1.0-rc.2. Built and tested against the finlight API v3 contract 
 
 - Duplicates are dropped by `eventId` (contract 3.3), one cache per stream. It survives reconnects and rotations and is never shared between streams. A frame without `eventId` is delivered without dedupe. Before, the key was the event name, the article id and a hash of the data.
 - `dedupe_cache_size` defaults to 10000 (was 1000). A larger value is capped to 10000 with one warning when the config is built. `0` turns dedupe off.
+- `include=None` on `raw_stream()` is accepted and means not set, like every `None` (it was a `TypeError` before).
 - `languages=[]` and `min_relevance` outside 0 to 1 are checked locally on streams too, as on search.
 - `published_at` is `None` for articles that had epoch 0 as publish date (the server no longer sends it; the SDK delivers what it gets).
-- The contract kit is 3.1.0-rc.2 (new sessions S-30 to S-34).
 
 ## 3.0.0 (2026-11-29)
 

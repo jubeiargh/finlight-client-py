@@ -166,7 +166,7 @@ asyncio.run(main())
   (`StreamParams`)를 받습니다. `from_`, `to`, `order_by`, `order`, `limit`, `cursor`는 스트림에 없습니다.
   `raw_stream`은 `RawFilters`의 raw 필터 6개와 `include_updates`, `client_nonce`만 받으며, 나머지
   (`include` 포함)는 `FinlightValidationError`가 되고 타입 검사기도 표시합니다.
-  3.0부터: `language`는 `languages`(목록)가 되었고, `stream`의 `exclude_empty_content`는
+  3.1부터: `language`는 `languages`(목록)가 되었고, `stream`의 `exclude_empty_content`는
   `has_content`가 되었습니다. 이전 이름은 연결하기 전에 `FinlightValidationError`가 됩니다.
 - `client_nonce`를 지정하면 스트림의 모든 연결에서 그 값을 보냅니다. 지정하지 않으면 SDK가 연결마다
   하나를 만듭니다.

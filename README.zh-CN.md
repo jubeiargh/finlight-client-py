@@ -163,7 +163,7 @@ asyncio.run(main())
   和 `client_nonce`（`StreamParams`）。`from_`、`to`、`order_by`、`order`、`limit` 和 `cursor` 在流上不存在。
   `raw_stream` 只接受 `RawFilters` 中的六个 raw 筛选条件，加上 `include_updates` 和 `client_nonce`；
   其他条件（以及 `include`）会抛出 `FinlightValidationError`，类型检查器也会标出。
-  自 3.0 起：`language` 现在是 `languages`（列表），`stream` 上的 `exclude_empty_content` 现在是
+  自 3.1 起：`language` 现在是 `languages`（列表），`stream` 上的 `exclude_empty_content` 现在是
   `has_content`。旧名称会在拨号前抛出 `FinlightValidationError`。
 - 设置 `client_nonce` 后，流的每个连接都会发送这个值；否则 SDK 为每个连接生成一个。
 - 文章事件带有帧元数据：`event.event_id`、`event.occurred_at`、`event.payload_version` 和

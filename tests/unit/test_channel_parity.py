@@ -240,6 +240,12 @@ def test_rf4_the_type_checker_rejects_them_too(tmp_path: Any) -> None:
         "c.stream(language='en')\n"
         "c.raw_stream(languages=['en'], sources=['a.example'], include_updates=True)\n"
         "c.stream(languages=['en'], roles=['subject'], min_relevance=0.5, has_content=False)\n"
+        "from typing import Optional, Sequence\n"
+        "def f(q: Optional[str], n: Optional[int], inc: Optional[Sequence[str]], langs: Optional[list[str]]) -> None:\n"
+        "    c.articles.search(query=q, limit=n, include=inc, languages=langs, from_=None)\n"
+        "    c.articles.search_all(query=q, limit=n)\n"
+        "    c.stream(query=q, include=inc, languages=langs, has_content=None, min_relevance=None)\n"
+        "    c.raw_stream(languages=langs, query=q, include_updates=None, client_nonce=None)\n"
     )
     probe = tmp_path / "consumer.py"
     probe.write_text(code, encoding="utf-8")
