@@ -1,4 +1,4 @@
-"""S-01 .. S-26 and R-13/R-14: scripted WebSocket sessions against an in-process server.
+"""S-01 .. S-34 and R-13/R-14: scripted WebSocket sessions against an in-process server.
 
 The engine replays each ``ws-sessions/*.json`` fixture. Server steps are sent by
 the test server, client steps are read from what the SDK really sent, time moves
@@ -48,12 +48,17 @@ API_KIND_CLASSES = {
 }
 
 SESSIONS = fixtures("ws-sessions")
-FORBIDDEN = {"includeContent", "includeEntities", "extended"}
-ENRICHED_KEYS = {
-    "include", "query", "sources", "excludeSources", "optInSources", "sourceTypes", "excludeSourceTypes",
-    "language", "tickers", "countries", "categories", "excludeEmptyContent", "includeUpdates",
+# Keys of the fixtures that the SDK can never send: the v2 switches, the renamed v2 name and the
+# REST-only keys (S-07, S-30, S-31). The runner removes them from the expected subscribe.
+FORBIDDEN = {
+    "includeContent", "includeEntities", "extended", "language", "limit", "from", "to", "orderBy", "order",
+    "cursor",
 }
-RAW_KEYS = {"query", "sources", "excludeSources", "sourceTypes", "excludeSourceTypes", "language", "includeUpdates"}
+RAW_KEYS = {"query", "sources", "excludeSources", "sourceTypes", "excludeSourceTypes", "languages", "includeUpdates"}
+ENRICHED_KEYS = RAW_KEYS | {
+    "include", "optInSources", "tickers", "countries", "categories", "hasContent", "roles", "minRelevance",
+    "sectors", "companyCountries", "exchanges", "eventTypes", "eventDirections", "minImportance",
+}
 DEFAULT_FRAME = {"payloadVersion": 3, "query": "ticker:XMPL", "clientNonce": "c-kit-1"}
 
 
@@ -244,6 +249,8 @@ class Session:
         event = await asyncio.wait_for(self.items.get(), 3)
         assert event.kind == step["kind"]
         assert event.data is not None
+        if "eventId" in step:
+            assert event.event_id == step["eventId"]
         if "id" in step:
             assert event.data.id == step["id"]
         if self.raw:
@@ -255,6 +262,8 @@ class Session:
     async def expect_duplicateDropped(self, step: dict[str, Any], rest: list[dict[str, Any]]) -> None:  # noqa: N802
         await settle(0.05)
         assert self.items.empty()
+        if "eventId" in step:
+            assert step["eventId"] in self.stream._dedupe  # the id is what the stream remembers
 
     async def expect_logOnly(self, step: dict[str, Any], rest: list[dict[str, Any]]) -> None:  # noqa: N802
         dials = len(self.server.dials)
@@ -383,6 +392,14 @@ async def test_session(case: str, path: Path, ws_server: WsServer, fake_clock: F
         await asyncio.wait_for(session.run(), 60)
     finally:
         await session.close()
+    if case in ("S-30", "S-31", "S-32"):
+        # Terminal at once, with the issue exactly as the server sent it; no second dial.
+        err = session.terminal
+        assert isinstance(err, ValidationFailedError)
+        sent = next(s["frame"]["data"]["details"] for s in fx["steps"] if s["step"] == "serverSends"
+                    and s["frame"].get("event") == "connection.error")
+        assert [{"field": i.field, "issue": i.issue, "constraints": i.constraints} for i in err.errors] == sent
+        assert len(ws_server.dials) == 1
     if case == "S-18":
         assert session.reconnects and session.reconnects[-1].reason == "rotation"
         assert isinstance(session.reconnects[-1], ReconnectInfo) and session.reconnects[-1].connection == 2

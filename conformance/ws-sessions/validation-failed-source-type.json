@@ -22,7 +22,9 @@
           "events"
         ],
         "query": "ticker:XMPL",
-        "language": "en",
+        "languages": [
+          "en"
+        ],
         "includeUpdates": true,
         "clientNonce": "c-kit-1",
         "sourceTypes": [
@@ -54,8 +56,9 @@
           "details": [
             {
               "field": "sourceTypes",
+              "issue": "each value in sourceTypes must be one of the following values: newswire, press_release, financial_media, general_media, aggregator, blog, government",
               "constraints": {
-                "isIn": "each value in sourceTypes must be one of the following values: newswire, press_release, financial_media, general_media, aggregator, blog, government"
+                "sourceTypes": "each value in sourceTypes must be one of the following values: newswire, press_release, financial_media, general_media, aggregator, blog, government"
               },
               "allowedValues": [
                 "newswire",

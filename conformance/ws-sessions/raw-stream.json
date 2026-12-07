@@ -18,7 +18,9 @@
       "frame": {
         "payloadVersion": 3,
         "query": "source:news.example.com",
-        "language": "en",
+        "languages": [
+          "en"
+        ],
         "includeUpdates": true,
         "clientNonce": "c-kit-raw",
         "sourceTypes": [
@@ -49,7 +51,9 @@
     {
       "step": "serverSends",
       "frame": {
+        "eventId": "evt_f9WumpfFjrXsJ8xdfLH9a4",
         "event": "article.created",
+        "occurredAt": "2026-09-18T12:01:41.000Z",
         "payloadVersion": 3,
         "data": {
           "id": "EU8JwpsZ8iJehuyPZjMqRz",

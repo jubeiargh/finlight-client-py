@@ -1,0 +1,82 @@
+{
+  "id": "S-31",
+  "title": "VALIDATION_FAILED for a REST-only key on a stream",
+  "endpoint": "enriched",
+  "steps": [
+    {
+      "step": "dial",
+      "url": "wss://wss.finlight.me",
+      "expectRequestHeaders": {
+        "x-api-key": "sk_0000000000000000000000000000000000000000000000000000000000000001"
+      },
+      "server": {
+        "status": 101
+      }
+    },
+    {
+      "step": "clientSends",
+      "frame": {
+        "payloadVersion": 3,
+        "include": [
+          "companies",
+          "events"
+        ],
+        "query": "ticker:XMPL",
+        "languages": [
+          "en"
+        ],
+        "includeUpdates": true,
+        "clientNonce": "c-kit-1",
+        "limit": 10
+      },
+      "note": "only reachable if an SDK let a REST-only key through"
+    },
+    {
+      "step": "serverSends",
+      "frame": {
+        "event": "connection.admitted",
+        "payloadVersion": 3,
+        "data": {
+          "leaseId": "00000000-0000-4000-8000-00000000feed",
+          "serverNow": 1795467845123,
+          "clientNonce": "c-kit-1"
+        }
+      }
+    },
+    {
+      "step": "serverSends",
+      "frame": {
+        "event": "connection.error",
+        "payloadVersion": 3,
+        "data": {
+          "code": "VALIDATION_FAILED",
+          "message": "Invalid subscription message",
+          "details": [
+            {
+              "field": "limit",
+              "issue": "not available on a stream",
+              "constraints": {
+                "limit": "not available on a stream"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "serverCloses",
+      "note": "the server drops the connection (API Gateway DeleteConnection)"
+    },
+    {
+      "step": "expect",
+      "outcome": "terminalError",
+      "error": "FinlightApiError",
+      "apiKind": "validation_failed",
+      "code": "VALIDATION_FAILED"
+    },
+    {
+      "step": "expect",
+      "outcome": "noReconnect"
+    }
+  ]
+}

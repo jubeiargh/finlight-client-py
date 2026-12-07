@@ -1,0 +1,81 @@
+{
+  "id": "S-32",
+  "title": "VALIDATION_FAILED for a query that does not parse",
+  "endpoint": "enriched",
+  "steps": [
+    {
+      "step": "dial",
+      "url": "wss://wss.finlight.me",
+      "expectRequestHeaders": {
+        "x-api-key": "sk_0000000000000000000000000000000000000000000000000000000000000001"
+      },
+      "server": {
+        "status": 101
+      }
+    },
+    {
+      "step": "clientSends",
+      "frame": {
+        "payloadVersion": 3,
+        "include": [
+          "companies",
+          "events"
+        ],
+        "query": "Tesla AND",
+        "languages": [
+          "en"
+        ],
+        "includeUpdates": true,
+        "clientNonce": "c-kit-1"
+      },
+      "note": "a query-language error is a validation error, as on REST"
+    },
+    {
+      "step": "serverSends",
+      "frame": {
+        "event": "connection.admitted",
+        "payloadVersion": 3,
+        "data": {
+          "leaseId": "00000000-0000-4000-8000-00000000feed",
+          "serverNow": 1795467845123,
+          "clientNonce": "c-kit-1"
+        }
+      }
+    },
+    {
+      "step": "serverSends",
+      "frame": {
+        "event": "connection.error",
+        "payloadVersion": 3,
+        "data": {
+          "code": "VALIDATION_FAILED",
+          "message": "Invalid subscription message",
+          "details": [
+            {
+              "field": "badQuery",
+              "issue": "Unexpected end of input",
+              "constraints": {
+                "badQuery": "Unexpected end of input"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "serverCloses",
+      "note": "the server drops the connection (API Gateway DeleteConnection)"
+    },
+    {
+      "step": "expect",
+      "outcome": "terminalError",
+      "error": "FinlightApiError",
+      "apiKind": "validation_failed",
+      "code": "VALIDATION_FAILED"
+    },
+    {
+      "step": "expect",
+      "outcome": "noReconnect"
+    }
+  ]
+}

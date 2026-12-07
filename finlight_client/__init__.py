@@ -7,6 +7,17 @@ This major version speaks only API v3 (REST ``/v3``, WebSocket
 import logging as _logging
 
 from ._config import FinlightConfig
+from ._dedupe import DEDUPE_CACHE_SIZE
+from ._params import (
+    ARTICLE_FILTER_KEYS,
+    RAW_FILTER_KEYS,
+    ArticleFilters,
+    RawFilters,
+    RawStreamParams,
+    SearchChannel,
+    SearchParams,
+    StreamParams,
+)
 from ._version import __version__
 from .articles import SearchAllResult
 from .client import FinlightClient
@@ -90,6 +101,16 @@ __all__ = [
     # client and config
     "FinlightClient",
     "FinlightConfig",
+    # parameter types
+    "ArticleFilters",
+    "RawFilters",
+    "SearchChannel",
+    "SearchParams",
+    "StreamParams",
+    "RawStreamParams",
+    "ARTICLE_FILTER_KEYS",
+    "RAW_FILTER_KEYS",
+    "DEDUPE_CACHE_SIZE",
     # models
     "Article",
     "ArticleSource",

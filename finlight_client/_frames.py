@@ -33,6 +33,10 @@ class Frame:
     raw: Any = None
     v2: bool = False
     fields: dict[str, Any] = field(default_factory=dict)
+    event_id: Optional[str] = None
+    occurred_at: Optional[str] = None
+    payload_version: Optional[int] = None
+    changed_fields: Optional[list[str]] = None
 
 
 def _int_or_none(value: Any) -> Optional[int]:
@@ -45,6 +49,12 @@ def _int_or_none(value: Any) -> Optional[int]:
 
 def _str_or_none(value: Any) -> Optional[str]:
     return value if isinstance(value, str) else None
+
+
+def _str_list_or_none(value: Any) -> Optional[list[str]]:
+    if isinstance(value, list) and all(isinstance(v, str) for v in value):
+        return list(value)
+    return None
 
 
 def decode_frame(text: Any) -> Frame:
@@ -64,7 +74,17 @@ def decode_frame(text: Any) -> Frame:
     if isinstance(event, str):
         data = obj.get("data")
         if event in _ARTICLE_KINDS:
-            return Frame(ARTICLE, event=event, kind=_ARTICLE_KINDS[event], data=data, raw=obj)
+            return Frame(
+                ARTICLE,
+                event=event,
+                kind=_ARTICLE_KINDS[event],
+                data=data,
+                raw=obj,
+                event_id=_str_or_none(obj.get("eventId")),
+                occurred_at=_str_or_none(obj.get("occurredAt")),
+                payload_version=_int_or_none(obj.get("payloadVersion")),
+                changed_fields=_str_list_or_none(obj.get("changedFields")),
+            )
         d = data if isinstance(data, dict) else {}
         if event == "connection.admitted":
             return Frame(

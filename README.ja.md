@@ -75,7 +75,7 @@ if results.truncated:
 ```
 
 続きを取得するには、同じ引数に `cursor=results.next_cursor` を加えて `search_all` を再度呼び出します。
-結果は 1 回だけ反復できます。未知の引数は `TypeError` になり、形式の誤り（例：`limit=0`、`languages=[]`）は
+結果は 1 回だけ反復できます。未知の引数は `FinlightValidationError`（`TypeError` でもあります）になり、形式の誤り（例：`limit=0`、`languages=[]`）は
 送信前に `FinlightValidationError` になります。語彙の値はローカルで検査しないため、サーバー側で追加された値も
 SDK を更新せずに使えます。
 
@@ -147,7 +147,7 @@ async def main() -> None:
     client = FinlightClient(api_key="YOUR_API_KEY")
     async with client.stream(
         query="ticker:NVDA",
-        language="en",
+        languages=["en"],
         include=["companies", "events"],
         include_updates=True,
         on_reconnect=lambda info: print("reconnected", info.reason, info.last_seen_at),
@@ -160,8 +160,23 @@ asyncio.run(main())
 
 - `event.kind` は `created`、`updated`、`other`（この SDK がまだ知らないイベント）のいずれかです。
 - `client.raw_stream(query=..., sources=..., exclude_sources=..., source_types=..., exclude_source_types=...,
-  language=..., include_updates=...)`
+  languages=..., include_updates=...)`
   はエンリッチ前の記事を配信します。`include` はなく、content、sentiment、companies、events もありません。
+- `client.stream(...)` は `articles.search` と同じフィルタ（`ArticleFilters`：`languages`、`has_content`、
+  `roles`、`min_relevance`、`event_types` などの 19 個）に加えて、`include`、`include_updates`、
+  `client_nonce`（`StreamParams`）を受け取ります。`from_`、`to`、`order_by`、`order`、`limit`、`cursor` は
+  ストリームにはありません。`raw_stream` は `RawFilters` の 6 つの raw フィルタと `include_updates`、
+  `client_nonce` だけを受け取り、それ以外（`include` を含む）は `FinlightValidationError` になり、
+  型チェッカーも指摘します。
+  3.0 からの変更：`language` は `languages`（リスト）になり、`stream` の `exclude_empty_content` は
+  `has_content` になりました。古い名前は接続前に `FinlightValidationError` になります。
+- `client_nonce` を指定すると、ストリームのすべての接続でその値を送ります。指定しない場合は SDK が
+  接続ごとに 1 つ作ります。
+- 記事イベントにはフレームのメタデータがあります：`event.event_id`、`event.occurred_at`、
+  `event.payload_version`、`event.changed_fields`（`article.updated` のみ）。フレームに無い場合は `None` です。
+- 重複は `event_id` で捨てます。キャッシュはストリームごとに 1 つで、再接続とローテーションをまたいで保たれ、
+  ストリーム間では共有されません。直近 10,000 件の id を覚えます（`DEDUPE_CACHE_SIZE`）。
+  `event_id` の無いフレームはそのまま配信されます。`dedupe_cache_size=0` で無効になります。
 - フックは通常の関数でも `async def` でも構いません：`on_admitted(AdmittedInfo)`、最初を除く新しい接続の
   たびの `on_reconnect(ReconnectInfo)`、ストリームを終わらせない問題の `on_error(FinlightError)`、そして
   `on_quota_wait(QuotaWaitInfo)`。フック内で発生したエラーはログに出るだけで、ストリームは止まりません。
@@ -287,7 +302,7 @@ client = FinlightClient(
 | `quota_reconnect` | `True` | 終了せずに月間 WebSocket クォータを待つ |
 | `quota_reconnect_interval` | 3600 | クォータ再試行の間隔 |
 | `search_failed_threshold` | 5 | `on_error` までの連続 `SEARCH_FAILED` 回数 |
-| `dedupe_cache_size` | 1000 | ストリームごとに記憶する配信数 |
+| `dedupe_cache_size` | 10000 | ストリームごとに記憶する配信数 |
 | `max_message_bytes` | 32 MiB | ストリームメッセージのサイズ上限 |
 | `connect_timeout` | 30 | WebSocket ハンドシェイク |
 | `session` | なし | 独自の `requests.Session` |
@@ -312,7 +327,7 @@ logging.getLogger("finlight_client").setLevel(logging.INFO)
 
 ## データに関する注意
 
-- 古い記事では `published_at` が `"1970-01-01T00:00:00.000Z"` のことがあります。送られたまま提供されます。
+- 公開日のない古い記事では `published_at` は `None` です（サーバーはもうエポック 0 を送りません）。
 - 空のテキストは `None` として届きます（`summary`、`content`）。
 - ロール機能より前にタグ付けされた記事は、`role` と `relevance` が `None`、`events` が `[]` です。
 - id 導入前に登録された記事では `articles.get(id)` が 404 になります。`get_by_link` を使ってください。

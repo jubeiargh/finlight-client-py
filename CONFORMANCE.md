@@ -1,6 +1,6 @@
 # Conformance case map
 
-Every case of the finlight API v3 contract kit 3.0.0-rc.6 (`conformance/conformance.md`) and the pytest test that runs it.
+Every case of the finlight API v3 contract kit 3.1.0-rc.2 (`conformance/conformance.md`) and the pytest test that runs it.
 `tests/conformance/test_case_map.py` fails when a kit case is missing here or a mapped test does not exist.
 Re-sync the kit with `python scripts/sync_conformance.py --from <kit dir>`.
 
@@ -16,7 +16,7 @@ Client steps of a WebSocket session that the SDK can never produce (a truncated 
 | D-04 | Every include requested, no entitlement | `tests/conformance/test_decode.py::test_decode[D-04]` |
 | D-05 | events requested and entitled, companies not requested | `tests/conformance/test_decode.py::test_decode[D-05]` |
 | D-06 | events and companies requested, entityAccess missing | `tests/conformance/test_decode.py::test_decode[D-06]` |
-| D-07 | Legacy values delivered as they are | `tests/conformance/test_decode.py::test_decode[D-07]` |
+| D-07 | Legacy values | `tests/conformance/test_decode.py::test_decode[D-07]` |
 | D-08 | Non-ASCII text | `tests/conformance/test_decode.py::test_decode[D-08]` |
 | D-09 | Sentiment with a null label, event with null direction/importance/confidence, companies [] | `tests/conformance/test_decode.py::test_decode[D-09]` |
 | D-10 | Decode matrix (include x entitlements x enriched/raw) | `tests/conformance/test_decode.py::test_decode_matrix[D-10.*]` |
@@ -36,7 +36,7 @@ Client steps of a WebSocket session that the SDK can never produce (a truncated 
 | R-09 | companies.get with If-None-Match answers 304 | `tests/conformance/test_requests.py::test_request[R-09]` |
 | R-10 | sources.list with fullArticleAccess | `tests/conformance/test_requests.py::test_request[R-10]` |
 | R-11 | sources.list without fullArticleAccess | `tests/conformance/test_requests.py::test_request[R-11]` |
-| R-12 | An unknown request key is dropped silently by the server | `tests/conformance/test_requests.py::test_request[R-12]` |
+| R-12 | An unknown request key is rejected by the server | `tests/conformance/test_requests.py::test_request[R-12]` |
 | R-13 | WebSocket subscribe frame, enriched | `tests/conformance/test_ws_sessions.py::test_subscribe_enriched[R-13]` |
 | R-14 | WebSocket subscribe frame, raw | `tests/conformance/test_ws_sessions.py::test_subscribe_raw[R-14]` |
 | P-01 | Three-page cursor walk | `tests/conformance/test_pagination.py::test_three_pages[P-01]` |
@@ -115,3 +115,8 @@ Client steps of a WebSocket session that the SDK can never produce (a truncated 
 | S-27 | connection.preempted, reason quota_exceeded, with quotaReconnect turned off | `tests/conformance/test_ws_sessions.py::test_session[S-27]` |
 | S-28 | Dial refused: WebSocket quota exhausted, with quotaReconnect turned off | `tests/conformance/test_ws_sessions.py::test_session[S-28]` |
 | S-29 | VALIDATION_FAILED for an unknown sourceTypes value | `tests/conformance/test_ws_sessions.py::test_session[S-29]` |
+| S-30 | VALIDATION_FAILED for the v2 name language | `tests/conformance/test_ws_sessions.py::test_session[S-30]` |
+| S-31 | VALIDATION_FAILED for a REST-only key on a stream | `tests/conformance/test_ws_sessions.py::test_session[S-31]` |
+| S-32 | VALIDATION_FAILED for a query that does not parse | `tests/conformance/test_ws_sessions.py::test_session[S-32]` |
+| S-33 | Rotation: the replayed initial push carries the eventId of the live article.created | `tests/conformance/test_ws_sessions.py::test_session[S-33]` |
+| S-34 | Two article.updated frames with identical data and different occurredAt | `tests/conformance/test_ws_sessions.py::test_session[S-34]` |

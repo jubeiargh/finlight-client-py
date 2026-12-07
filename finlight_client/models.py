@@ -276,12 +276,20 @@ class StreamEvent:
     wire name (open string). ``data`` is the article for article events and
     ``None`` for any other event; the full frame is reachable through
     :func:`raw_json`.
+
+    ``event_id`` (the idempotency key), ``occurred_at``, ``payload_version`` and ``changed_fields``
+    (only on ``article.updated``) are the frame metadata of article events. Each is ``None`` when the
+    frame did not carry it or the value had another type.
     """
 
     event: str
     kind: str
     data: Optional[Article]
     _raw: Any = field(default=None, repr=False, compare=False)
+    event_id: Optional[str] = None
+    occurred_at: Optional[str] = None
+    payload_version: Optional[int] = None
+    changed_fields: Optional[list[str]] = None
 
 
 class WebhookEvent(_WireModel):

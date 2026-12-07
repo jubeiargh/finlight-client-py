@@ -8,7 +8,7 @@ Use ``client.stream(...)`` (enriched) or ``client.raw_stream(...)`` (raw)::
 
 The stream keeps the connection alive (ping every 25 s, reconnect after 60 s
 without pong, fresh connection after 115 min), re-sends the same subscribe after
-each reconnect and drops duplicate deliveries. It never backfills by itself: use
+each reconnect and drops duplicate deliveries (by ``eventId``, one cache per stream). It never backfills by itself: use
 ``on_reconnect`` and ``articles.search_all`` to fill gaps.
 
 Terminal problems end the iteration with an error: a refused dial (401, 403
@@ -35,13 +35,11 @@ Notes:
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import inspect
 import json
 import logging
 import time
 import uuid
-from collections import OrderedDict
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -49,6 +47,7 @@ from typing import Any, Optional, Protocol, Union
 
 from . import _frames
 from ._config import USER_AGENT, FinlightConfig
+from ._dedupe import EventIdCache
 from ._timeutil import parse_rfc3339
 from ._version import __version__
 from .errors import (
@@ -367,6 +366,7 @@ class FinlightStream:
         *,
         raw: bool,
         takeover: bool = False,
+        client_nonce: Optional[str] = None,
         on_reconnect: Optional[Hook] = None,
         on_admitted: Optional[Hook] = None,
         on_error: Optional[Hook] = None,
@@ -374,6 +374,7 @@ class FinlightStream:
     ) -> None:
         self._config = config
         self._takeover = takeover
+        self._client_nonce = client_nonce
         self._on_quota_wait = on_quota_wait
         self._quota_attempt = 0
         self._connections = 0
@@ -390,7 +391,9 @@ class FinlightStream:
         self._sessions: list[_Session] = []
         self._hook_tasks: set[asyncio.Task[Any]] = set()
         self._bg_tasks: set[asyncio.Task[Any]] = set()
-        self._dedupe: OrderedDict[tuple[str, str, str], None] = OrderedDict()
+        # One cache per stream (the logical subscription): reconnects and rotations only make new
+        # sessions, so it survives both. It is never shared with another stream.
+        self._dedupe = EventIdCache(config.dedupe_cache_size)
         self._search_failed = 0
         self._last_seen: Optional[str] = None
         self._last_seen_time: Optional[datetime] = None
@@ -468,6 +471,8 @@ class FinlightStream:
     # -- supervisor ---------------------------------------------------------
 
     def _nonce(self) -> str:
+        if self._client_nonce is not None:
+            return self._client_nonce
         factory = self._config.nonce_factory
         return factory() if factory is not None else "c-" + uuid.uuid4().hex[:16]
 
@@ -740,16 +745,9 @@ class FinlightStream:
             logger.warning("finlight: dropped an unreadable %s frame: %s", frame.event, exc.message)
             self._emit_error(exc)
             return
-        canonical = json.dumps(frame.data, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-        digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-        key = (frame.event or "", article.id, digest)
-        if key in self._dedupe:
-            self._dedupe.move_to_end(key)
+        if frame.event_id is not None and not self._dedupe.add(frame.event_id):
             logger.debug("finlight: dropped a duplicate delivery")
             return
-        self._dedupe[key] = None
-        while len(self._dedupe) > self._config.dedupe_cache_size:
-            self._dedupe.popitem(last=False)
         self._search_failed = 0
         seen = article.first_seen_at if self._raw else (article.available_at or article.first_seen_at)
         seen_time = parse_rfc3339(seen)
@@ -761,6 +759,10 @@ class FinlightStream:
             kind=frame.kind or "other",
             data=article,
             _raw=frame.raw,
+            event_id=frame.event_id,
+            occurred_at=frame.occurred_at,
+            payload_version=frame.payload_version,
+            changed_fields=frame.changed_fields,
         )
         self._put(event)
 

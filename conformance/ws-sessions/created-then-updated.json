@@ -22,7 +22,9 @@
           "events"
         ],
         "query": "ticker:XMPL",
-        "language": "en",
+        "languages": [
+          "en"
+        ],
         "includeUpdates": true,
         "clientNonce": "c-kit-1"
       }
@@ -46,7 +48,9 @@
     {
       "step": "serverSends",
       "frame": {
+        "eventId": "evt_CkVIPrZwZ8jxdS7rrrSbbD",
         "event": "article.created",
+        "occurredAt": "2026-11-23T21:00:30.000Z",
         "payloadVersion": 3,
         "data": {
           "id": "YkxUciPutwQkocuivOWP8W",
@@ -115,8 +119,13 @@
     {
       "step": "serverSends",
       "frame": {
+        "eventId": "evt_M9AQr0U4wTmUTFXZxha_1t",
         "event": "article.updated",
+        "occurredAt": "2026-11-23T21:03:59.000Z",
         "payloadVersion": 3,
+        "changedFields": [
+          "title"
+        ],
         "data": {
           "id": "YkxUciPutwQkocuivOWP8W",
           "link": "https://news.example.de/wirtschaft/beispiel-werke-rekordquartal",
@@ -184,8 +193,13 @@
     {
       "step": "serverSends",
       "frame": {
+        "eventId": "evt_M9AQr0U4wTmUTFXZxha_1t",
         "event": "article.updated",
+        "occurredAt": "2026-11-23T21:03:59.000Z",
         "payloadVersion": 3,
+        "changedFields": [
+          "title"
+        ],
         "data": {
           "id": "YkxUciPutwQkocuivOWP8W",
           "link": "https://news.example.de/wirtschaft/beispiel-werke-rekordquartal",

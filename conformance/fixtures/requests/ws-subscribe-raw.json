@@ -5,7 +5,9 @@
     "method": "rawStream",
     "args": {
       "query": "source:news.example.com",
-      "language": "en",
+      "languages": [
+        "en"
+      ],
       "includeUpdates": true,
       "sourceTypes": [
         "newswire",
@@ -19,7 +21,9 @@
   "frame": {
     "payloadVersion": 3,
     "query": "source:news.example.com",
-    "language": "en",
+    "languages": [
+      "en"
+    ],
     "includeUpdates": true,
     "clientNonce": "c-kit-raw",
     "sourceTypes": [

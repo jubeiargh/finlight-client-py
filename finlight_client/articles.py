@@ -8,9 +8,11 @@ from collections.abc import Iterator, Sequence
 from typing import Any, Optional
 from urllib.parse import quote
 
+from typing_extensions import Unpack
+
 from ._config import FinlightConfig
 from ._http import HttpTransport
-from ._params import SEARCH_FIELDS, TimeValue, build_body, dumps, include_query
+from ._params import SEARCH_FIELDS, SearchParams, build_body, dumps, include_query, reject_unknown_keys
 from .errors import FinlightDecodeError, FinlightValidationError
 from .models import Article, ArticlePage, decode_article, decode_article_page
 
@@ -91,85 +93,30 @@ class ArticlesService:
         self._http = http
         self._config = config
 
-    def search(
-        self,
-        *,
-        query: Optional[str] = None,
-        sources: Optional[Sequence[str]] = None,
-        opt_in_sources: Optional[Sequence[str]] = None,
-        exclude_sources: Optional[Sequence[str]] = None,
-        source_types: Optional[Sequence[str]] = None,
-        exclude_source_types: Optional[Sequence[str]] = None,
-        from_: Optional[TimeValue] = None,
-        to: Optional[TimeValue] = None,
-        languages: Optional[Sequence[str]] = None,
-        tickers: Optional[Sequence[str]] = None,
-        countries: Optional[Sequence[str]] = None,
-        categories: Optional[Sequence[str]] = None,
-        has_content: Optional[bool] = None,
-        roles: Optional[Sequence[str]] = None,
-        min_relevance: Optional[float] = None,
-        event_types: Optional[Sequence[str]] = None,
-        event_directions: Optional[Sequence[str]] = None,
-        min_importance: Optional[str] = None,
-        sectors: Optional[Sequence[str]] = None,
-        company_countries: Optional[Sequence[str]] = None,
-        exchanges: Optional[Sequence[str]] = None,
-        order_by: Optional[str] = None,
-        order: Optional[str] = None,
-        limit: Optional[int] = None,
-        cursor: Optional[str] = None,
-        include: Optional[Sequence[str]] = None,
-    ) -> ArticlePage:
-        """One page of ``POST /v3/articles/search``. Only the arguments you pass are sent."""
-        body = build_body(SEARCH_FIELDS, dict(locals()))
+    def search(self, **params: Unpack[SearchParams]) -> ArticlePage:
+        """One page of ``POST /v3/articles/search``. Only the arguments you pass are sent.
+
+        The arguments are the fields of :class:`SearchParams` (the 19 article filters plus ``from_``,
+        ``to``, ``order_by``, ``order``, ``limit``, ``cursor`` and ``include``).
+        """
+        reject_unknown_keys("search", "search", SEARCH_FIELDS, params)
+        body = build_body(SEARCH_FIELDS, params)
         resp = self._http.call("POST", "/v3/articles/search", body=dumps(body))
         return decode_article_page(resp.json())
 
-    def search_all(
-        self,
-        *,
-        query: Optional[str] = None,
-        sources: Optional[Sequence[str]] = None,
-        opt_in_sources: Optional[Sequence[str]] = None,
-        exclude_sources: Optional[Sequence[str]] = None,
-        source_types: Optional[Sequence[str]] = None,
-        exclude_source_types: Optional[Sequence[str]] = None,
-        from_: Optional[TimeValue] = None,
-        to: Optional[TimeValue] = None,
-        languages: Optional[Sequence[str]] = None,
-        tickers: Optional[Sequence[str]] = None,
-        countries: Optional[Sequence[str]] = None,
-        categories: Optional[Sequence[str]] = None,
-        has_content: Optional[bool] = None,
-        roles: Optional[Sequence[str]] = None,
-        min_relevance: Optional[float] = None,
-        event_types: Optional[Sequence[str]] = None,
-        event_directions: Optional[Sequence[str]] = None,
-        min_importance: Optional[str] = None,
-        sectors: Optional[Sequence[str]] = None,
-        company_countries: Optional[Sequence[str]] = None,
-        exchanges: Optional[Sequence[str]] = None,
-        order_by: Optional[str] = None,
-        order: Optional[str] = None,
-        limit: Optional[int] = None,
-        cursor: Optional[str] = None,
-        include: Optional[Sequence[str]] = None,
-        max_pages: Optional[int] = None,
-    ) -> SearchAllResult:
+    def search_all(self, *, max_pages: Optional[int] = None, **params: Unpack[SearchParams]) -> SearchAllResult:
         """All pages of a search, as articles (or pages via ``.pages()``).
 
-        Arguments are checked now; requests are sent while you iterate.
+        Takes the arguments of :meth:`search`. They are checked now; requests are sent while you iterate.
         ``max_pages`` defaults to the client's ``max_pages`` (10).
         """
-        values = dict(locals())
-        values.pop("self")
-        pages = values.pop("max_pages")
+        reject_unknown_keys("search_all", "search", SEARCH_FIELDS, params)
+        pages = max_pages
         if pages is None:
             pages = self._config.max_pages
         if isinstance(pages, bool) or not isinstance(pages, int) or pages < 1:
             raise FinlightValidationError("max_pages must be an integer >= 1", param="max_pages")
-        body = build_body(SEARCH_FIELDS, values)
+        body = build_body(SEARCH_FIELDS, params)
         return SearchAllResult(self._http, body, pages)
 
     def get(self, id: str, *, include: Optional[Sequence[str]] = None) -> Article:
