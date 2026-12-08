@@ -25,7 +25,9 @@
           "events"
         ],
         "query": "ticker:XMPL",
-        "language": "en",
+        "languages": [
+          "en"
+        ],
         "includeUpdates": true,
         "clientNonce": "c-kit-1"
       }
@@ -59,7 +61,9 @@
     {
       "step": "serverSends",
       "frame": {
+        "eventId": "evt_6wbYaAtsTvxgIZBO4O7Wf9",
         "event": "article.created",
+        "occurredAt": "2026-09-18T12:03:05.123Z",
         "payloadVersion": 3,
         "data": {
           "id": "EU8JwpsZ8iJehuyPZjMqRz",

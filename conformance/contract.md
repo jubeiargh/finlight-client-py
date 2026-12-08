@@ -44,8 +44,17 @@ this text and a fixture disagree; `conformance.md` lists the cases every client 
   - A request that fails validation has already been counted, on the article routes and on the lookups alike.
 - `X-Request-Id`: when sent, it is echoed as `requestId` in error bodies. Without it the server generates
   `req_<uuid>`. It is not returned as a response header.
-- Unknown request fields (body or query) are **removed silently**, not rejected. Enum values are validated
-  strictly. Clients therefore reject unknown request keys themselves (conformance R-12).
+- Unknown request fields (body or query) are **rejected**, none is removed silently: 400 `VALIDATION_FAILED` with
+  one `errors[]` entry per field, in the texts of stream subscribe (3.2) and webhook criteria (4.1):
+  - search body: `language` → `renamed to languages`, `excludeEmptyContent` → `renamed to hasContent`, `source` →
+    `renamed to sources`; `includeContent`, `includeEntities`, `includeEvents`, `extended` →
+    `use include with payloadVersion 3`; any other key → `unknown field`. Key issues and value issues come in the same
+    400, key issues first, as on stream subscribe and webhook criteria. A key set to null counts as not set.
+  - query of the lookups (`/v3/articles/{id}`, `/v3/articles/by-link`, `/v3/companies`, `/v3/companies/{companyId}`,
+    `/v3/sources`): any parameter the route does not take → `unknown field`. `/v3/companies/{companyId}` and
+    `/v3/sources` take none.
+  Enum values are validated strictly. Clients still reject unknown request keys themselves before sending, which
+  saves the credit (conformance R-12).
 
 ### 2.2 `POST /v3/articles/search`
 
@@ -120,9 +129,9 @@ Response 200: `{"articles": Article[], "pagination": {"limit", "returned", "hasM
 | `summary` | string\|null | always | Never `""`: an empty or whitespace-only summary is delivered as `null`. |
 | `language` | string\|null | always | ISO 639-1. |
 | `media` | `{url}[]` | always, may be `[]` | Images, at most 3. |
-| `publishedAt` | string\|null | always | As claimed by the source. Legacy data can carry `1970-01-01T00:00:00.000Z`; delivered as is. |
+| `publishedAt` | string\|null | always | As claimed by the source. When the source gives no usable time (none, or one before 1990), it is the `firstSeenAt` value instead, so a client never sees `1970-01-01T00:00:00.000Z`. Null only when neither exists. Sorting and filtering on `publishedAt` use the stored value: articles indexed before this rule can still sort and filter as 1970 until they are reindexed. |
 | `firstSeenAt` | string\|null | always | When finlight first saw the article. |
-| `revisedAt` | string\|null | always | The source's revision time; null when none or when it equals `publishedAt`. Not an update signal. |
+| `revisedAt` | string\|null | always | The source's revision time; null when none or when it equals the source's publish time. Not an update signal. |
 | `availableAt` | string\|null | always | When the enriched article became available. Null on older data and always null on raw. |
 | `countries` | string[] | always, may be `[]` | |
 | `categories` | string[] | always, may be `[]` | Open vocabulary. |
@@ -249,33 +258,75 @@ and `message`. Infrastructure in front of the API can answer with a non-JSON bod
 Send the subscribe message as a JSON object without an `action` key. It is v3 only with `"payloadVersion": 3`
 (JSON integer).
 
-Enriched: `payloadVersion`, `include` (`content`, `companies`, `events`), `query` (lenient grammar: unknown fields
-fall back to full text; a known field with an unknown value, e.g. `sourceType:wire`, is rejected), `sources`, `excludeSources`, `optInSources`, `language` (one language, default `en`),
-`tickers`, `countries`, `categories`, `sourceTypes`, `excludeSourceTypes` (same vocabulary and meaning as in 2.2),
-`excludeEmptyContent`, `includeUpdates` (without it no `article.updated` is
-delivered), `clientNonce`. Unknown keys are dropped silently. `includeContent`, `includeEntities` and `extended` are
-forbidden with v3: `connection.error` `VALIDATION_FAILED`, then the connection is closed.
+The subscribe filters are the filters of `POST /v3/articles/search` (2.2) with the same names, types and rules:
+`query`, `sources`, `excludeSources`, `optInSources`, `sourceTypes`, `excludeSourceTypes`, `languages` (list, default
+`["en"]`, several languages are delivered live), `tickers`, `countries`, `categories`, `hasContent` and the enrichment
+filters (`roles`, `minRelevance`, `eventTypes`, `eventDirections`, `minImportance`, `sectors`, `companyCountries`,
+`exchanges`). On top come the channel keys `payloadVersion`, `include` (`content`, `companies`, `events`),
+`includeUpdates` (a boolean; without it no `article.updated` is delivered; a non-boolean is rejected with
+`includeUpdates must be a boolean value`) and `clientNonce`. `from`, `to`, `orderBy`, `order`,
+`limit` and `cursor` do not exist on a stream.
 
-Raw: `payloadVersion`, `query`, `sources`, `excludeSources`, `sourceTypes`, `excludeSourceTypes`, `language`,
-`includeUpdates`, `clientNonce`. Any `include` value (unknown ones too) is a `VALIDATION_FAILED` with
-`constraints.raw` and no `allowedValues`, and the connection is closed; send no `include` key.
+`optInSources` shapes the initial push as on REST; live delivery does not honor it yet, so an opt-in source's article
+is not delivered live.
 
-An unknown value of a closed vocabulary (`sourceTypes`, `excludeSourceTypes`, and `include` on the enriched stream),
-or a value that is not an array, is a `VALIDATION_FAILED` and the connection is closed; its `details[]` entry carries
-`allowedValues` (`ws-sessions/validation-failed-source-type.json`).
+Every other key is rejected, none is dropped silently: `connection.error` `VALIDATION_FAILED`, then the connection is
+closed. The issue text names the reason:
+
+| Key | `issue` |
+|---|---|
+| `language` | `renamed to languages` |
+| `excludeEmptyContent` | `renamed to hasContent` |
+| `source` | `renamed to sources` |
+| `from`, `to`, `orderBy`, `order`, `limit`, `cursor` | `not available on a stream` |
+| `includeContent`, `includeEntities`, `includeEvents`, `extended` (enriched; on raw they are `unknown field`) | `use include with payloadVersion 3` |
+| any other key | `unknown field` |
+
+Raw (`/raw`, delivered before tagging): `payloadVersion`, `query`, `sources`, `excludeSources`, `sourceTypes`,
+`excludeSourceTypes`, `languages`, `includeUpdates`, `clientNonce`. Any other filter is a `VALIDATION_FAILED` with the
+issue `not available on raw: raw is delivered before tagging`. An enrichment term in a raw `query` is a
+`VALIDATION_FAILED` on field `badQuery` with `<field>: not available on raw`. Any non-empty `include` (unknown values
+too; `[]` is accepted) is a `VALIDATION_FAILED` with the issue `raw delivers the skeleton only: <values>` and no `allowedValues`; send no
+`include` key.
+
+Every v3 `VALIDATION_FAILED` `details[]` entry is `{field, issue, constraints: {<field>: <issue>}, allowedValues?}`.
+`issue` is the one text for the field; `constraints` keeps the shape of the REST problem. An unknown value of a
+closed vocabulary (`sourceTypes`, `excludeSourceTypes`, and `include` on the enriched stream), or a value that is not
+an array, carries `allowedValues` (`ws-sessions/validation-failed-source-type.json`). Conflicts between sources
+(`sources` with `optInSources`, a `source:` term in `query` with `sources`) fail as on REST.
+
+A query-language error is a `VALIDATION_FAILED` with the REST field names (`badQuery`, `positiveTermRequired`,
+`maxLength`, `complexity`, `missingTerm`), e.g. `badQuery` `Unexpected end of input` for `Tesla AND`
+(`ws-sessions/validation-failed-bad-query.json`), and the connection is closed. `SEARCH_FAILED` is left for a search
+that fails on the server.
 
 Order of handling: unreadable JSON → error in v2 form; ping on the wrong route → `PING_ON_DEFAULT_ROUTE`;
-admission (`connection.admitted`); validation (failure closes the connection); the query check: on enriched the
-initial search, on raw the query is compiled as it will be stored (failure on both: `SEARCH_FAILED` with the query
-error as `message`, e.g. `Unexpected end of input` for `Tesla AND`, then closed; nothing is stored). A later
-subscribe on the same connection replaces the first and runs the initial push again.
+admission (`connection.admitted`); validation, query check included (failure closes the connection; nothing is
+stored); on enriched the initial search (`SEARCH_FAILED` if it fails). A later subscribe on the same connection
+replaces the first and runs the initial push again.
 
 ### 3.3 Frames
 
-Article frame: `{"event": "article.created" | "article.updated", "payloadVersion": 3, "data": Article}`.
-- No `eventId`, `occurredAt` or `changedFields` on WebSocket. Dedupe on `event` + `data.id` + payload.
+Article frame: `{"eventId", "event": "article.created" | "article.updated", "occurredAt", "payloadVersion": 3, "changedFields"?, "data": Article}`.
+- `eventId`, `occurredAt` and `changedFields` mean what they do in the webhook envelope (4.1): `eventId` is the
+  idempotency key (**dedupe on it**), `occurredAt` is when the event happened (`article.created`: `availableAt`,
+  `firstSeenAt` on raw; `article.updated`: the time finlight recorded the update), `changedFields` is only on
+  `article.updated`, lists only fields this plan can see and is never empty. There is no `subscriptionId` on WebSocket.
+- `eventId` is per account and channel: derived from the account, the channel, the article, the event and
+  `occurredAt`. It is the same on every enriched connection of the account, across reconnect and rotation; enriched and
+  raw differ. A later `article.updated` of the same article gets its own
+  `eventId`.
+- The dedupe cache belongs to one stream (one logical subscription), carried over across reconnect and rotation. Do not
+  share it across parallel streams of the account: two parallel enriched streams with different `include` get the same
+  `eventId` for different `data`.
 - Initial push (enriched): right after a valid subscribe, the single most recent matching article as
-  `article.created`. It can be old and can repeat on every reconnect and rotation.
+  `article.created`, with `occurredAt` = `availableAt` (`firstSeenAt` if absent) and an `eventId` like any other frame.
+  A live `article.created` of the same article carries the same `eventId`, and so does the push replayed after a
+  reconnect or rotation. The push can be old and can repeat on every reconnect and rotation. A re-subscribe replays it with the same
+  `eventId`, so a client that dedupes drops an article it already received, even if the new `include` would add fields. Raw has no initial push.
+- A missed `article.updated` is not replayed. If the first push after a reconnect brings an article whose update was
+  missed, it comes as `article.created` with its created `eventId` and is dropped by a deduping client; updates missed
+  while disconnected come only through REST gap-fill (the reconnect hook with the last seen `availableAt`).
 - A live frame larger than 32,000 bytes is dropped without notice (relevant with `include: content`; fetch content
   through REST instead).
 - No ordering guarantee; duplicates are possible.
@@ -293,7 +344,8 @@ Control frames (`{"event", "payloadVersion": 3, "data"}`):
 the same `clientNonce`. It precedes validation, so it does not mean the subscribe was accepted.
 
 `connection.error` codes (open list): `PING_ON_DEFAULT_ROUTE` (log only), `HANDSHAKE_FAILED` (reconnect),
-`VALIDATION_FAILED` (terminal), `SEARCH_FAILED` (reconnect), `INTERNAL_ERROR` (log only).
+`VALIDATION_FAILED` (terminal, also for a query that does not parse), `SEARCH_FAILED` (reconnect, the search
+itself failed), `INTERNAL_ERROR` (log only).
 
 **v2-form frames reach v3 clients.** Before the first v3 subscribe of a connection the server cannot know the
 version, so a pong, a preempt and an error for unreadable JSON arrive in the v2 `{"action": ...}` form. A v3 decoder
@@ -312,7 +364,8 @@ dispatches on `event` first and falls back to `action`. This is protocol handlin
 - Reconnect with backoff: dial 403 "Too many concurrent connections"; dial 5xx; `HANDSHAKE_FAILED`; `SEARCH_FAILED`
   (surface as an error after 5 consecutive failures); abnormal close; watchdog; rotation at about 115 minutes.
 - Log only: `PING_ON_DEFAULT_ROUTE`, `INTERNAL_ERROR`, unknown codes and unknown events.
-- The dedupe cache survives reconnects and rotation. A reconnect hook passes the last seen `availableAt`
+- The dedupe cache survives reconnects and rotation (dedupe on `eventId`), within one stream (3.3). A missed
+  `article.updated` is not replayed, so a reconnect hook passes the last seen `availableAt`
   (`firstSeenAt` on raw) for gap-filling through REST; there is no automatic backfill.
 
 ## 4. Webhooks v3
@@ -342,9 +395,17 @@ dispatches on `event` first and falls back to `action`. This is protocol handlin
 | `data` | The article object (2.5), cut by the plan at send time. |
 
 An update whose visible changes are empty is not delivered. Without `includeUpdates: true` in the webhook
-criteria no update is delivered. Raw webhooks deliver the skeleton only. v3 webhook criteria also take
-`sourceTypes` and `excludeSourceTypes` (same vocabulary and meaning as in 2.2, raw included); webhooks are set up in
-the dashboard, not by the SDK.
+criteria no update is delivered. Raw webhooks deliver the skeleton only.
+
+v3 webhook criteria are the filter contract of 2.2 plus `includeUpdates` (raw: the raw subset of 2.2, `query`,
+`sources`, `excludeSources`, `sourceTypes`, `excludeSourceTypes`, `languages`, plus `includeUpdates`). The enrichment
+blocks are chosen with `include` next to the criteria, not inside them. The old names (`language`,
+`excludeEmptyContent`, `source`), unknown fields, the v2 switches (`includeContent`, `includeEntities`,
+`includeEvents`, `extended`) and the REST-only keys (`from`, `to`, `orderBy`, `order`, `limit`, `cursor`) are rejected
+with 400 and a `details` list of `{field: "webhookCriteria.<field>", issue, allowedValues?}`. The query is checked
+strictly, as on REST v3. Switching a webhook between payload versions translates `language` / `languages` (one
+entry) and `excludeEmptyContent` / `hasContent: true`, and answers 409 when a criterion has no counterpart on the
+target version. Webhooks are set up in the dashboard, not by the SDK.
 
 The test webhook (sent from the dashboard) carries a fixed sample with exactly the requested blocks and is not cut
 by entitlements.

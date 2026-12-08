@@ -18,7 +18,9 @@
       "frame": {
         "payloadVersion": 3,
         "query": "source:news.example.com",
-        "language": "en",
+        "languages": [
+          "en"
+        ],
         "includeUpdates": true,
         "clientNonce": "c-kit-raw",
         "sourceTypes": [
@@ -56,8 +58,9 @@
           "details": [
             {
               "field": "include",
+              "issue": "raw delivers the skeleton only: content",
               "constraints": {
-                "raw": "raw delivers the skeleton only: content"
+                "include": "raw delivers the skeleton only: content"
               }
             }
           ]

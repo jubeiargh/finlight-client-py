@@ -74,7 +74,7 @@ if results.truncated:
 ```
 
 이어서 가져오려면 같은 인자에 `cursor=results.next_cursor`를 더해 `search_all`을 다시 호출하세요.
-결과는 한 번만 순회할 수 있습니다. 알 수 없는 인자는 `TypeError`가 되고, 형식 오류(예: `limit=0`,
+결과는 한 번만 순회할 수 있습니다. 알 수 없는 인자는 `FinlightValidationError`(`TypeError`이기도 함)가 되고, 형식 오류(예: `limit=0`,
 `languages=[]`)는 전송 전에 `FinlightValidationError`가 됩니다. 어휘 값은 로컬에서 검사하지 않으므로
 서버에 새 값이 추가되어도 SDK를 업데이트하지 않고 사용할 수 있습니다.
 
@@ -146,7 +146,7 @@ async def main() -> None:
     client = FinlightClient(api_key="YOUR_API_KEY")
     async with client.stream(
         query="ticker:NVDA",
-        language="en",
+        languages=["en"],
         include=["companies", "events"],
         include_updates=True,
         on_reconnect=lambda info: print("reconnected", info.reason, info.last_seen_at),
@@ -159,8 +159,22 @@ asyncio.run(main())
 
 - `event.kind`는 `created`, `updated` 또는 `other`(이 SDK가 아직 모르는 이벤트)입니다.
 - `client.raw_stream(query=..., sources=..., exclude_sources=..., source_types=..., exclude_source_types=...,
-  language=..., include_updates=...)`는
+  languages=..., include_updates=...)`는
   보강 전의 기사를 전달합니다. `include`가 없고 content, sentiment, companies, events도 없습니다.
+- `client.stream(...)`은 `articles.search`와 같은 필터(`ArticleFilters`: `languages`, `has_content`, `roles`,
+  `min_relevance`, `event_types` 등 19개)에 더해 `include`, `include_updates`, `client_nonce`
+  (`StreamParams`)를 받습니다. `from_`, `to`, `order_by`, `order`, `limit`, `cursor`는 스트림에 없습니다.
+  `raw_stream`은 `RawFilters`의 raw 필터 6개와 `include_updates`, `client_nonce`만 받으며, 나머지
+  (`include` 포함)는 `FinlightValidationError`가 되고 타입 검사기도 표시합니다.
+  3.1부터: `language`는 `languages`(목록)가 되었고, `stream`의 `exclude_empty_content`는
+  `has_content`가 되었습니다. 이전 이름은 연결하기 전에 `FinlightValidationError`가 됩니다.
+- `client_nonce`를 지정하면 스트림의 모든 연결에서 그 값을 보냅니다. 지정하지 않으면 SDK가 연결마다
+  하나를 만듭니다.
+- 기사 이벤트에는 프레임 메타데이터가 있습니다: `event.event_id`, `event.occurred_at`,
+  `event.payload_version`, `event.changed_fields`(`article.updated`만). 프레임에 없으면 `None`입니다.
+- 중복은 `event_id`로 버립니다. 캐시는 스트림마다 하나이고 재연결과 로테이션을 거쳐도 유지되며
+  스트림 사이에서는 공유되지 않습니다. 최근 10,000개의 id를 기억합니다(`DEDUPE_CACHE_SIZE`).
+  `event_id`가 없는 프레임은 그대로 전달됩니다. `dedupe_cache_size=0`이면 꺼집니다.
 - 훅은 일반 함수나 `async def` 모두 가능합니다: `on_admitted(AdmittedInfo)`, 첫 연결을 제외한 새 연결마다
   `on_reconnect(ReconnectInfo)`, 스트림을 끝내지 않는 문제에 `on_error(FinlightError)`, 그리고
   `on_quota_wait(QuotaWaitInfo)`. 훅에서 발생한 오류는 기록만 되고 스트림을 멈추지 않습니다.
@@ -285,7 +299,7 @@ client = FinlightClient(
 | `quota_reconnect` | `True` | 끝내지 않고 월간 WebSocket 할당량을 기다림 |
 | `quota_reconnect_interval` | 3600 | 할당량 재시도 사이의 대기 |
 | `search_failed_threshold` | 5 | `on_error` 전까지 연속 `SEARCH_FAILED` 횟수 |
-| `dedupe_cache_size` | 1000 | 스트림마다 기억하는 전달 수 |
+| `dedupe_cache_size` | 10000 | 스트림마다 기억하는 전달 수 |
 | `max_message_bytes` | 32 MiB | 스트림 메시지의 크기 상한 |
 | `connect_timeout` | 30 | WebSocket 핸드셰이크 |
 | `session` | 없음 | 직접 만든 `requests.Session` |
@@ -310,7 +324,7 @@ logging.getLogger("finlight_client").setLevel(logging.INFO)
 
 ## 데이터 참고 사항
 
-- 오래된 기사는 `published_at`이 `"1970-01-01T00:00:00.000Z"`일 수 있습니다. 전송된 그대로 제공됩니다.
+- 게시일이 없는 오래된 기사는 `published_at`이 `None`입니다(서버는 더 이상 에포크 0을 보내지 않습니다).
 - 빈 텍스트는 `None`으로 옵니다(`summary`, `content`).
 - 역할 기능 이전에 태깅된 기사는 `role`과 `relevance`가 `None`, `events`가 `[]`입니다.
 - id 도입 전에 색인된 기사는 `articles.get(id)`가 404를 반환합니다. `get_by_link`를 사용하세요.

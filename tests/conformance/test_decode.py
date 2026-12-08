@@ -62,8 +62,8 @@ def test_decode(case: str, path: Path) -> None:
         assert article.content is None and article.companies is None and article.events is None
         assert not article.content_present and not article.sentiment_present
     if case == "D-07":
-        assert article.published_at == "1970-01-01T00:00:00.000Z"
-        assert article.published_at_time is not None and article.published_at_time.year == 1970
+        assert article.published_at is None  # the index held epoch 0, which is no publish date
+        assert article.published_at_time is None
         assert article.summary == wire["summary"]
         assert article.companies[0].role is None and article.companies[0].relevance is None
         assert article.events == [] and article.events_present

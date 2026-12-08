@@ -25,7 +25,7 @@ ALLOWED = {"_frames.py", "webhooks.py"}
 
 def full_values(fields):
     sample = {"str": "x", "strlist": ["x"], "languages": ["en"], "include": ["content", "companies", "events"],
-              "bool": True, "time": "2026-01-01", "unit": 0.5, "limit": 10}
+              "bool": True, "time": "2026-01-01", "unit": 0.5, "limit": 10, "nonce": "c-x"}
     return {py: sample[kind] for py, _, kind in fields}
 
 
@@ -48,6 +48,8 @@ def test_source_has_no_v1_v2_leftovers() -> None:
         if path.name in ALLOWED:
             continue
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if "# v2-switch" in line:
+                continue  # the one table that names the v2 switches to reject them (contract 2.1, 3.2)
             if pattern.search(line):
                 hits.append(f"{path.name}:{number}: {line.strip()}")
     assert hits == []
@@ -59,7 +61,7 @@ def test_legacy_keys_cannot_be_smuggled_into_a_subscribe() -> None:
         with pytest.raises(TypeError):
             client.stream(**{key: True})
     with pytest.raises(TypeError, match="include"):
-        client.raw_stream(include=["content"])  # type: ignore[call-arg]
+        client.raw_stream(include=["content"])  # type: ignore[arg-type]
 
 
 def test_subscribe_with_only_query() -> None:

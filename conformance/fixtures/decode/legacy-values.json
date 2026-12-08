@@ -1,6 +1,6 @@
 {
   "id": "D-07",
-  "title": "Legacy values delivered as they are",
+  "title": "Legacy values",
   "channel": "enriched",
   "include": [
     "content",
@@ -24,7 +24,7 @@
     "summary": null,
     "language": "en",
     "media": [],
-    "publishedAt": "1970-01-01T00:00:00.000Z",
+    "publishedAt": null,
     "firstSeenAt": null,
     "revisedAt": null,
     "availableAt": null,
@@ -58,7 +58,7 @@
       "summary": "null",
       "language": "value",
       "media": "empty",
-      "publishedAt": "value",
+      "publishedAt": "null",
       "firstSeenAt": "null",
       "revisedAt": "null",
       "availableAt": "null",

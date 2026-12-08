@@ -72,7 +72,7 @@ if results.truncated:
 ```
 
 Pass `cursor=results.next_cursor` to a new `search_all` with the same arguments to continue. A result
-can be iterated once. Unknown arguments raise `TypeError`; wrong shapes (for example `limit=0` or
+can be iterated once. Unknown arguments raise `FinlightValidationError` (also a `TypeError`); wrong shapes (for example `limit=0` or
 `languages=[]`) raise `FinlightValidationError` before anything is sent. Values of vocabularies are not
 checked locally, so new server values work without an SDK update.
 
@@ -145,7 +145,7 @@ async def main() -> None:
     client = FinlightClient(api_key="YOUR_API_KEY")
     async with client.stream(
         query="ticker:NVDA",
-        language="en",
+        languages=["en"],
         include=["companies", "events"],
         include_updates=True,
         on_reconnect=lambda info: print("reconnected", info.reason, info.last_seen_at),
@@ -158,12 +158,26 @@ asyncio.run(main())
 
 - `event.kind` is `created`, `updated` or `other` (an event this SDK does not know yet).
 - `client.raw_stream(query=..., sources=..., exclude_sources=..., source_types=..., exclude_source_types=...,
-  language=..., include_updates=...)` delivers articles before enrichment: no `include`, no content, sentiment, companies or events.
+  languages=..., include_updates=...)` delivers articles before enrichment: no `include`, no content, sentiment, companies or events.
+- `client.stream(...)` takes the same filters as `articles.search` (`ArticleFilters`: the 19 filters such as
+  `languages`, `has_content`, `roles`, `min_relevance`, `event_types`), plus `include`, `include_updates`
+  and `client_nonce` (`StreamParams`). `from_`, `to`, `order_by`, `order`, `limit` and `cursor` do not exist
+  on a stream. `raw_stream` takes only the six raw filters of `RawFilters` plus `include_updates` and
+  `client_nonce`; the others (and `include`) raise `FinlightValidationError`, and a type checker flags them.
+  Changed in 3.1: `language` is now `languages` (a list), and on `stream` `exclude_empty_content` is now
+  `has_content`. The old names raise `FinlightValidationError` before anything is dialed.
+- `client_nonce`, when you set it, is sent on every connection of the stream. Otherwise the SDK makes
+  one per connection.
+- Article events carry the frame metadata: `event.event_id`, `event.occurred_at`, `event.payload_version`
+  and `event.changed_fields` (only on `article.updated`); each is `None` when the frame has none.
+- Duplicates are dropped by `event_id`, with one cache per stream that survives reconnects and rotations
+  and is never shared between streams. It holds the last 10,000 ids (`DEDUPE_CACHE_SIZE`); a frame without
+  `event_id` is delivered. `dedupe_cache_size=0` turns it off.
 - Hooks, plain or `async def`: `on_admitted(AdmittedInfo)`, `on_reconnect(ReconnectInfo)` after every
   new connection but the first, `on_error(FinlightError)` for problems that do not end the stream, and
   `on_quota_wait(QuotaWaitInfo)`. Errors raised in a hook are logged and never stop the stream.
 - The stream pings every 25 s, reconnects when no pong came for 60 s, and opens a fresh connection
-  after 115 minutes. After each reconnect it sends the same subscribe and drops duplicates.
+  after 115 minutes. After each reconnect it sends the same subscribe and drops duplicates (see below).
 - It never backfills. `ReconnectInfo.last_seen_at` is the latest `availableAt` (raw: `firstSeenAt`) you
   saw. Fill gaps with `articles.search_all(from_=info.last_seen_at, order_by="availableAt")` (raw:
   `order_by="firstSeenAt"`).
@@ -285,7 +299,7 @@ All keys can be set as keyword arguments or through `FinlightConfig` (`config=`)
 | `quota_reconnect` | `True` | wait for the monthly WebSocket quota instead of ending |
 | `quota_reconnect_interval` | 3600 | wait between quota attempts |
 | `search_failed_threshold` | 5 | `SEARCH_FAILED` in a row before `on_error` |
-| `dedupe_cache_size` | 1000 | remembered deliveries per stream |
+| `dedupe_cache_size` | 10000 | remembered deliveries per stream |
 | `max_message_bytes` | 32 MiB | size limit of a stream message |
 | `connect_timeout` | 30 | WebSocket handshake |
 | `session` | none | your own `requests.Session` |
@@ -311,7 +325,7 @@ logging.getLogger("finlight_client").setLevel(logging.INFO)
 
 ## Data notes
 
-- Old articles can carry `published_at` `"1970-01-01T00:00:00.000Z"`. It is delivered as sent.
+- Old articles without a publish date have `published_at` `None` (the server no longer sends epoch 0).
 - Empty texts come as `None` (`summary`, `content`).
 - Articles tagged before roles existed have `role` and `relevance` `None` and `events` `[]`.
 - `articles.get(id)` answers 404 for articles indexed before ids existed. Use `get_by_link`.

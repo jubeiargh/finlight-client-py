@@ -8,25 +8,24 @@ before anything goes on the wire.
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime
-from typing import Any, Optional, Union
+from typing import Any, Literal, Optional, TypedDict, Union
 
 from ._timeutil import format_date, format_datetime
 from .errors import FinlightValidationError
 
 TimeValue = Union[str, datetime, date]
 
-# (python name, wire name, kind) in the order they are written to the body.
-SEARCH_FIELDS: tuple[tuple[str, str, str], ...] = (
+# (python name, wire name, kind). The filters are the single source: the key tables of search, stream
+# and raw_stream are built from them, in the order of the contract kit (contract.md 2.2).
+ARTICLE_FILTERS: tuple[tuple[str, str, str], ...] = (
     ("query", "query", "str"),
     ("sources", "sources", "strlist"),
     ("opt_in_sources", "optInSources", "strlist"),
     ("exclude_sources", "excludeSources", "strlist"),
     ("source_types", "sourceTypes", "strlist"),
     ("exclude_source_types", "excludeSourceTypes", "strlist"),
-    ("from_", "from", "time"),
-    ("to", "to", "time"),
     ("languages", "languages", "languages"),
     ("tickers", "tickers", "strlist"),
     ("countries", "countries", "strlist"),
@@ -34,44 +33,175 @@ SEARCH_FIELDS: tuple[tuple[str, str, str], ...] = (
     ("has_content", "hasContent", "bool"),
     ("roles", "roles", "strlist"),
     ("min_relevance", "minRelevance", "unit"),
-    ("event_types", "eventTypes", "strlist"),
-    ("event_directions", "eventDirections", "strlist"),
-    ("min_importance", "minImportance", "str"),
     ("sectors", "sectors", "strlist"),
     ("company_countries", "companyCountries", "strlist"),
     ("exchanges", "exchanges", "strlist"),
+    ("event_types", "eventTypes", "strlist"),
+    ("event_directions", "eventDirections", "strlist"),
+    ("min_importance", "minImportance", "str"),
+)
+
+#: The 19 filters of search and enriched streams (python names, kit order).
+ARTICLE_FILTER_KEYS: tuple[str, ...] = tuple(py for py, _, _ in ARTICLE_FILTERS)
+
+#: The subset raw takes: raw is delivered before tagging.
+RAW_FILTER_KEYS: tuple[str, ...] = (
+    "query", "sources", "exclude_sources", "source_types", "exclude_source_types", "languages",
+)
+assert set(RAW_FILTER_KEYS) <= set(ARTICLE_FILTER_KEYS)
+
+_FILTER_BY_KEY = {py: (py, wire, kind) for py, wire, kind in ARTICLE_FILTERS}
+_WIRE_NAMES = {py: wire for py, wire, _ in ARTICLE_FILTERS}
+
+
+def _pick(keys: Sequence[str]) -> tuple[tuple[str, str, str], ...]:
+    return tuple(_FILTER_BY_KEY[key] for key in keys)
+
+
+SEARCH_CHANNEL_FIELDS: tuple[tuple[str, str, str], ...] = (
+    ("from_", "from", "time"),
+    ("to", "to", "time"),
     ("order_by", "orderBy", "str"),
     ("order", "order", "str"),
     ("limit", "limit", "limit"),
     ("cursor", "cursor", "str"),
     ("include", "include", "include"),
 )
+_INCLUDE = ("include", "include", "include")
+_INCLUDE_UPDATES = ("include_updates", "includeUpdates", "bool")
+_CLIENT_NONCE = ("client_nonce", "clientNonce", "nonce")
 
-STREAM_FIELDS: tuple[tuple[str, str, str], ...] = (
-    ("include", "include", "include"),
-    ("query", "query", "str"),
-    ("sources", "sources", "strlist"),
-    ("exclude_sources", "excludeSources", "strlist"),
-    ("opt_in_sources", "optInSources", "strlist"),
-    ("source_types", "sourceTypes", "strlist"),
-    ("exclude_source_types", "excludeSourceTypes", "strlist"),
-    ("language", "language", "str"),
-    ("tickers", "tickers", "strlist"),
-    ("countries", "countries", "strlist"),
-    ("categories", "categories", "strlist"),
-    ("exclude_empty_content", "excludeEmptyContent", "bool"),
-    ("include_updates", "includeUpdates", "bool"),
-)
+SEARCH_FIELDS: tuple[tuple[str, str, str], ...] = ARTICLE_FILTERS + SEARCH_CHANNEL_FIELDS
+STREAM_FIELDS: tuple[tuple[str, str, str], ...] = ARTICLE_FILTERS + (_INCLUDE, _INCLUDE_UPDATES, _CLIENT_NONCE)
+RAW_STREAM_FIELDS: tuple[tuple[str, str, str], ...] = _pick(RAW_FILTER_KEYS) + (_INCLUDE_UPDATES, _CLIENT_NONCE)
 
-RAW_STREAM_FIELDS: tuple[tuple[str, str, str], ...] = (
-    ("query", "query", "str"),
-    ("sources", "sources", "strlist"),
-    ("exclude_sources", "excludeSources", "strlist"),
-    ("source_types", "sourceTypes", "strlist"),
-    ("exclude_source_types", "excludeSourceTypes", "strlist"),
-    ("language", "language", "str"),
-    ("include_updates", "includeUpdates", "bool"),
-)
+
+def wire_name(key: str) -> str:
+    """The wire name of a filter key (``has_content`` is ``hasContent``)."""
+    return _WIRE_NAMES[key]
+
+
+class ArticleFilters(TypedDict, total=False):
+    """The 19 article filters of search, stream and (a subset) raw_stream. Every key is optional.
+
+    ``None`` means "not set". ``False``, ``0`` and empty lists are values and are sent as given.
+    """
+
+    query: Optional[str]
+    sources: Optional[Sequence[str]]
+    opt_in_sources: Optional[Sequence[str]]
+    exclude_sources: Optional[Sequence[str]]
+    source_types: Optional[Sequence[str]]
+    exclude_source_types: Optional[Sequence[str]]
+    languages: Optional[Sequence[str]]
+    tickers: Optional[Sequence[str]]
+    countries: Optional[Sequence[str]]
+    categories: Optional[Sequence[str]]
+    has_content: Optional[bool]
+    roles: Optional[Sequence[str]]
+    min_relevance: Optional[float]
+    sectors: Optional[Sequence[str]]
+    company_countries: Optional[Sequence[str]]
+    exchanges: Optional[Sequence[str]]
+    event_types: Optional[Sequence[str]]
+    event_directions: Optional[Sequence[str]]
+    min_importance: Optional[str]
+
+
+class RawFilters(TypedDict, total=False):
+    """The filters raw takes (raw is delivered before tagging): a subset of :class:`ArticleFilters`."""
+
+    query: Optional[str]
+    sources: Optional[Sequence[str]]
+    exclude_sources: Optional[Sequence[str]]
+    source_types: Optional[Sequence[str]]
+    exclude_source_types: Optional[Sequence[str]]
+    languages: Optional[Sequence[str]]
+
+
+class SearchChannel(TypedDict, total=False):
+    """The keys only a search has."""
+
+    from_: Optional[TimeValue]
+    to: Optional[TimeValue]
+    order_by: Optional[str]
+    order: Optional[str]
+    limit: Optional[int]
+    cursor: Optional[str]
+    include: Optional[Sequence[str]]
+
+
+class SearchParams(ArticleFilters, SearchChannel, total=False):
+    """Keyword arguments of ``articles.search``: the filters plus the search keys."""
+
+
+class StreamParams(ArticleFilters, total=False):
+    """Keyword arguments of ``client.stream``: the filters plus ``include``, ``include_updates`` and
+    ``client_nonce`` (sent on every connection of the stream; the SDK makes one per connection otherwise)."""
+
+    include: Optional[Sequence[str]]
+    include_updates: Optional[bool]
+    client_nonce: Optional[str]
+
+
+class RawStreamParams(RawFilters, total=False):
+    """Keyword arguments of ``client.raw_stream``: the raw filters plus ``include_updates`` and
+    ``client_nonce``. Raw has no ``include``."""
+
+    include_updates: Optional[bool]
+    client_nonce: Optional[str]
+
+
+# --------------------------------------------------------------------------
+# Keys that are not part of a channel: the issue texts of the contract (3.2 and 2.1)
+# --------------------------------------------------------------------------
+
+_RENAMED = {"language": "languages", "exclude_empty_content": "has_content", "source": "sources"}
+_V2_SWITCHES = ("include_content", "include_entities", "include_events", "extended")  # v2-switch
+_REST_ONLY = ("from_", "from", "to", "order_by", "order", "limit", "cursor")
+_Channel = Literal["search", "stream", "raw"]
+
+
+class UnknownKeyError(FinlightValidationError, TypeError):
+    """An unknown keyword. Still a ``TypeError``, as an unknown keyword argument always was."""
+
+
+def _key_issue(channel: _Channel, key: str) -> str:
+    if key in _RENAMED:
+        return f"renamed to {_RENAMED[key]}"
+    if key in _V2_SWITCHES:
+        return "unknown field" if channel == "raw" else "use include with payloadVersion 3"
+    if channel != "search":
+        if key in _REST_ONLY:
+            return "not available on a stream"
+        if key == "payload_version":
+            return "set by the SDK; leave it out"
+        if channel == "raw" and key in _FILTER_BY_KEY:
+            return "not available on raw: raw is delivered before tagging"
+    return "unknown field"
+
+
+def reject_unknown_keys(
+    method: str,
+    channel: _Channel,
+    fields: Sequence[tuple[str, str, str]],
+    values: Mapping[str, Any],
+) -> None:
+    """Fail on the first key the channel does not take, before anything goes on the wire.
+
+    ``channel`` is ``"search"``, ``"stream"`` or ``"raw"``. The message is
+    ``<method> parameter "<key>": <issue>`` with the issue text of the contract.
+    """
+    allowed = {py for py, _, _ in fields}
+    if channel == "raw" and values.get("include") is not None:
+        items = values["include"]
+        listed = ", ".join(str(v) for v in items) if isinstance(items, (list, tuple)) else str(items)
+        issue = "raw delivers the skeleton only" + (f": {listed}" if listed else "")
+        raise UnknownKeyError(f'{method} parameter "include": {issue}', param="include")
+    for key in values:
+        if key not in allowed and not (channel == "raw" and key == "include"):
+            raise UnknownKeyError(f'{method} parameter "{key}": {_key_issue(channel, key)}', param=key)
+
 
 def _fail(message: str) -> FinlightValidationError:
     return FinlightValidationError(message)
@@ -121,6 +251,10 @@ def _convert(name: str, kind: str, value: Any) -> Any:
         return items
     if kind == "include":
         return include_list(value)
+    if kind == "nonce":
+        if not isinstance(value, str) or not value:
+            raise _fail("client_nonce must be a non-empty string")
+        return value
     if kind == "bool":
         if not isinstance(value, bool):
             raise _fail(f"{name} must be True or False")
@@ -142,7 +276,7 @@ def _convert(name: str, kind: str, value: Any) -> Any:
     raise AssertionError(kind)  # pragma: no cover
 
 
-def build_body(fields: Sequence[tuple[str, str, str]], values: dict[str, Any]) -> dict[str, Any]:
+def build_body(fields: Sequence[tuple[str, str, str]], values: Mapping[str, Any]) -> dict[str, Any]:
     body: dict[str, Any] = {}
     for py_name, wire_name, kind in fields:
         value = values.get(py_name)
@@ -165,15 +299,16 @@ def dumps(body: dict[str, Any]) -> bytes:
 
 
 def build_subscribe(
-    fields: Sequence[tuple[str, str, str]], values: dict[str, Any]
+    fields: Sequence[tuple[str, str, str]], values: Mapping[str, Any]
 ) -> dict[str, Any]:
-    """The subscribe frame without ``clientNonce`` (added per connection).
+    """The subscribe frame without ``clientNonce`` (added per connection; the caller's own if given).
 
     Built only from the fixed key list, never by copying caller objects, so no
     other key can reach the wire. ``payloadVersion`` is always the integer 3.
     """
     frame: dict[str, Any] = {"payloadVersion": 3}
     frame.update(build_body(fields, values))
+    frame.pop("clientNonce", None)  # checked above; sent per connection
     return frame
 
 

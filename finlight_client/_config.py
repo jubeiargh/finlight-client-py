@@ -3,17 +3,21 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import random as _random
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Optional, Protocol
 
+from ._dedupe import DEDUPE_CACHE_SIZE
 from ._version import __version__
 from .errors import FinlightValidationError
 
 if TYPE_CHECKING:  # pragma: no cover
     import requests
+
+logger = logging.getLogger("finlight_client")
 
 DEFAULT_BASE_URL = "https://api.finlight.me"
 DEFAULT_WSS_URL = "wss://wss.finlight.me"
@@ -62,6 +66,8 @@ class FinlightConfig:
         When the monthly WebSocket quota is exhausted, the stream tries again
         every ``quota_reconnect_interval`` seconds (1 hour) while
         ``quota_reconnect`` is True (default); with False it ends with the error.
+        ``dedupe_cache_size`` is how many ``eventId`` values each stream remembers (default and
+        maximum 10000, ``DEDUPE_CACHE_SIZE``; a larger value is capped with a warning, 0 turns dedupe off).
 
     Injection:
         ``session`` is your own ``requests.Session``; its adapters, proxies and
@@ -93,7 +99,7 @@ class FinlightConfig:
     search_failed_threshold: int = 5
     quota_reconnect: bool = True
     quota_reconnect_interval: float = 3600.0
-    dedupe_cache_size: int = 1000
+    dedupe_cache_size: int = DEDUPE_CACHE_SIZE
     max_message_bytes: int = 32 * 1024 * 1024
     connect_timeout: float = 30.0
 
@@ -109,6 +115,13 @@ class FinlightConfig:
     nonce_factory: Optional[Callable[[], str]] = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
+        if self.dedupe_cache_size > DEDUPE_CACHE_SIZE:
+            logger.warning(
+                "finlight: dedupe_cache_size %d is above the maximum; using %d",
+                self.dedupe_cache_size,
+                DEDUPE_CACHE_SIZE,
+            )
+            object.__setattr__(self, "dedupe_cache_size", DEDUPE_CACHE_SIZE)
         if not isinstance(self.api_key, str) or not self.api_key.strip():
             raise FinlightValidationError("api_key must be a non-empty string")
         for name in ("base_url", "wss_url"):

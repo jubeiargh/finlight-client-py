@@ -2,14 +2,23 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any, Optional
 from urllib.parse import urlparse
 
+from typing_extensions import Unpack
+
 from ._config import FinlightConfig
 from ._http import HttpTransport
-from ._params import RAW_STREAM_FIELDS, STREAM_FIELDS, build_subscribe
+from ._params import (
+    RAW_STREAM_FIELDS,
+    STREAM_FIELDS,
+    RawStreamParams,
+    StreamParams,
+    build_subscribe,
+    reject_unknown_keys,
+)
 from .articles import ArticlesService
 from .companies import CompaniesService
 from .errors import FinlightValidationError
@@ -79,26 +88,18 @@ class FinlightClient:
     def stream(
         self,
         *,
-        query: Optional[str] = None,
-        sources: Optional[Sequence[str]] = None,
-        exclude_sources: Optional[Sequence[str]] = None,
-        opt_in_sources: Optional[Sequence[str]] = None,
-        source_types: Optional[Sequence[str]] = None,
-        exclude_source_types: Optional[Sequence[str]] = None,
-        language: Optional[str] = None,
-        tickers: Optional[Sequence[str]] = None,
-        countries: Optional[Sequence[str]] = None,
-        categories: Optional[Sequence[str]] = None,
-        exclude_empty_content: Optional[bool] = None,
-        include_updates: Optional[bool] = None,
-        include: Optional[Sequence[str]] = None,
         takeover: bool = False,
         on_admitted: Optional[Hook] = None,
         on_reconnect: Optional[Hook] = None,
         on_error: Optional[Hook] = None,
         on_quota_wait: Optional[Hook] = None,
+        **params: Unpack[StreamParams],
     ) -> FinlightStream:
         """Enriched real-time stream. Arguments are checked now; the connection opens on iteration.
+
+        The filters are the ones of ``articles.search`` (:class:`ArticleFilters`), plus ``include``,
+        ``include_updates`` and ``client_nonce`` (:class:`StreamParams`). ``from_``, ``to``, ``order_by``,
+        ``order``, ``limit`` and ``cursor`` do not exist on a stream.
 
         ``takeover=True`` replaces the stalest connection of your key when the
         connection limit is reached (off by default).
@@ -112,44 +113,71 @@ class FinlightClient:
         * ``on_quota_wait(QuotaWaitInfo)`` whenever the stream waits for a new
           monthly WebSocket quota (see ``quota_reconnect``).
         """
-        values = dict(locals())
-        frame = build_subscribe(STREAM_FIELDS, values)
-        return self._make_stream(frame, False, values)
+        reject_unknown_keys("stream", "stream", STREAM_FIELDS, params)
+        frame = build_subscribe(STREAM_FIELDS, params)
+        return self._make_stream(
+            frame,
+            False,
+            params,
+            takeover=takeover,
+            on_admitted=on_admitted,
+            on_reconnect=on_reconnect,
+            on_error=on_error,
+            on_quota_wait=on_quota_wait,
+        )
 
     def raw_stream(
         self,
         *,
-        query: Optional[str] = None,
-        sources: Optional[Sequence[str]] = None,
-        exclude_sources: Optional[Sequence[str]] = None,
-        source_types: Optional[Sequence[str]] = None,
-        exclude_source_types: Optional[Sequence[str]] = None,
-        language: Optional[str] = None,
-        include_updates: Optional[bool] = None,
         takeover: bool = False,
         on_admitted: Optional[Hook] = None,
         on_reconnect: Optional[Hook] = None,
         on_error: Optional[Hook] = None,
         on_quota_wait: Optional[Hook] = None,
+        **params: Unpack[RawStreamParams],
     ) -> FinlightStream:
         """Raw real-time stream (skeleton articles, before enrichment). Same hooks as :meth:`stream`.
 
-        Raw takes no ``include``; ``ReconnectInfo.last_seen_at`` is the latest ``firstSeenAt``.
+        Takes the raw filters (:class:`RawFilters`: ``query``, ``sources``, ``exclude_sources``,
+        ``source_types``, ``exclude_source_types``, ``languages``) plus ``include_updates`` and
+        ``client_nonce``. Raw is delivered before tagging, so it takes no other filter and no ``include``;
+        they raise :class:`FinlightValidationError`. ``ReconnectInfo.last_seen_at`` is the latest ``firstSeenAt``.
         """
-        values = dict(locals())
-        frame = build_subscribe(RAW_STREAM_FIELDS, values)
-        return self._make_stream(frame, True, values)
+        reject_unknown_keys("raw_stream", "raw", RAW_STREAM_FIELDS, params)
+        frame = build_subscribe(RAW_STREAM_FIELDS, params)
+        return self._make_stream(
+            frame,
+            True,
+            params,
+            takeover=takeover,
+            on_admitted=on_admitted,
+            on_reconnect=on_reconnect,
+            on_error=on_error,
+            on_quota_wait=on_quota_wait,
+        )
 
-    def _make_stream(self, frame: dict[str, Any], raw: bool, values: dict[str, Any]) -> FinlightStream:
-        if not isinstance(values["takeover"], bool):
+    def _make_stream(
+        self,
+        frame: dict[str, Any],
+        raw: bool,
+        params: Mapping[str, Any],
+        *,
+        takeover: Any,
+        on_admitted: Optional[Hook],
+        on_reconnect: Optional[Hook],
+        on_error: Optional[Hook],
+        on_quota_wait: Optional[Hook],
+    ) -> FinlightStream:
+        if not isinstance(takeover, bool):
             raise FinlightValidationError("takeover must be True or False", param="takeover")
         return FinlightStream(
             self._config,
             frame,
             raw=raw,
-            takeover=values["takeover"],
-            on_admitted=values["on_admitted"],
-            on_reconnect=values["on_reconnect"],
-            on_error=values["on_error"],
-            on_quota_wait=values["on_quota_wait"],
+            takeover=takeover,
+            client_nonce=params.get("client_nonce"),
+            on_admitted=on_admitted,
+            on_reconnect=on_reconnect,
+            on_error=on_error,
+            on_quota_wait=on_quota_wait,
         )

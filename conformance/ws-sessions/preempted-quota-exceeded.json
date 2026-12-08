@@ -25,7 +25,9 @@
           "events"
         ],
         "query": "ticker:XMPL",
-        "language": "en",
+        "languages": [
+          "en"
+        ],
         "includeUpdates": true,
         "clientNonce": "c-kit-1"
       }

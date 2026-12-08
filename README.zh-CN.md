@@ -74,7 +74,7 @@ if results.truncated:
 ```
 
 用相同参数加上 `cursor=results.next_cursor` 再调用一次 `search_all` 即可继续。结果只能遍历一次。
-未知参数会抛出 `TypeError`；形式错误（例如 `limit=0` 或 `languages=[]`）会在发送前抛出
+未知参数会抛出 `FinlightValidationError`（同时也是 `TypeError`）；形式错误（例如 `limit=0` 或 `languages=[]`）会在发送前抛出
 `FinlightValidationError`。词表取值不在本地检查，因此服务器新增的取值无需更新 SDK 即可使用。
 
 `source_types` 和 `exclude_source_types` 按来源类型筛选（`SourceType.ALL`，例如 `SourceType.NEWSWIRE`）。
@@ -143,7 +143,7 @@ async def main() -> None:
     client = FinlightClient(api_key="YOUR_API_KEY")
     async with client.stream(
         query="ticker:NVDA",
-        language="en",
+        languages=["en"],
         include=["companies", "events"],
         include_updates=True,
         on_reconnect=lambda info: print("reconnected", info.reason, info.last_seen_at),
@@ -156,8 +156,21 @@ asyncio.run(main())
 
 - `event.kind` 为 `created`、`updated` 或 `other`（本 SDK 尚不认识的事件）。
 - `client.raw_stream(query=..., sources=..., exclude_sources=..., source_types=..., exclude_source_types=...,
-  language=..., include_updates=...)`
+  languages=..., include_updates=...)`
   推送尚未增强处理的文章：没有 `include`，也没有 content、sentiment、companies 或 events。
+- `client.stream(...)` 与 `articles.search` 使用相同的筛选条件（`ArticleFilters`：19 个筛选条件，例如
+  `languages`、`has_content`、`roles`、`min_relevance`、`event_types`），另有 `include`、`include_updates`
+  和 `client_nonce`（`StreamParams`）。`from_`、`to`、`order_by`、`order`、`limit` 和 `cursor` 在流上不存在。
+  `raw_stream` 只接受 `RawFilters` 中的六个 raw 筛选条件，加上 `include_updates` 和 `client_nonce`；
+  其他条件（以及 `include`）会抛出 `FinlightValidationError`，类型检查器也会标出。
+  自 3.1 起：`language` 现在是 `languages`（列表），`stream` 上的 `exclude_empty_content` 现在是
+  `has_content`。旧名称会在拨号前抛出 `FinlightValidationError`。
+- 设置 `client_nonce` 后，流的每个连接都会发送这个值；否则 SDK 为每个连接生成一个。
+- 文章事件带有帧元数据：`event.event_id`、`event.occurred_at`、`event.payload_version` 和
+  `event.changed_fields`（仅 `article.updated`）；帧中没有时均为 `None`。
+- 重复推送按 `event_id` 丢弃，每个流有一个缓存，重连和轮换后保留，且绝不在流之间共享。
+  它记住最近 10,000 个 id（`DEDUPE_CACHE_SIZE`）；没有 `event_id` 的帧会照常送达。
+  `dedupe_cache_size=0` 会关闭去重。
 - Hook 可以是普通函数或 `async def`：`on_admitted(AdmittedInfo)`；除第一次外每次新连接后的
   `on_reconnect(ReconnectInfo)`；不会结束流的问题交给 `on_error(FinlightError)`；以及
   `on_quota_wait(QuotaWaitInfo)`。Hook 中抛出的错误会被记录，绝不会中断流。
@@ -279,7 +292,7 @@ client = FinlightClient(
 | `quota_reconnect` | `True` | 等待每月 WebSocket 配额而不是结束 |
 | `quota_reconnect_interval` | 3600 | 配额重试之间的等待 |
 | `search_failed_threshold` | 5 | 连续多少次 `SEARCH_FAILED` 后调用 `on_error` |
-| `dedupe_cache_size` | 1000 | 每个流记住的推送数 |
+| `dedupe_cache_size` | 10000 | 每个流记住的推送数 |
 | `max_message_bytes` | 32 MiB | 流消息的大小上限 |
 | `connect_timeout` | 30 | WebSocket 握手 |
 | `session` | 无 | 你自己的 `requests.Session` |
@@ -303,7 +316,7 @@ logging.getLogger("finlight_client").setLevel(logging.INFO)
 
 ## 数据说明
 
-- 旧文章的 `published_at` 可能是 `"1970-01-01T00:00:00.000Z"`，按原样提供。
+- 没有发布日期的旧文章 `published_at` 为 `None`（服务器不再发送 epoch 0）。
 - 空文本以 `None` 表示（`summary`、`content`）。
 - 在角色功能上线前打标签的文章，`role` 和 `relevance` 为 `None`，`events` 为 `[]`。
 - 在 id 功能上线前入库的文章，`articles.get(id)` 返回 404。请使用 `get_by_link`。

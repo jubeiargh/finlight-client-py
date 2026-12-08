@@ -27,8 +27,11 @@ ADMITTED = {"event": "connection.admitted", "payloadVersion": 3,
             "data": {"leaseId": "l1", "serverNow": 1795467845123, "clientNonce": "n"}}
 
 
-def frame(event: str, data: dict[str, Any]) -> dict[str, Any]:
-    return {"event": event, "payloadVersion": 3, "data": data}
+def frame(event: str, data: dict[str, Any], event_id: str | None = None) -> dict[str, Any]:
+    out: dict[str, Any] = {"event": event, "payloadVersion": 3, "data": data}
+    if event_id is not None:
+        out["eventId"] = event_id
+    return out
 
 
 def make(server: WsServer, clock: FakeClock, **options: Any) -> FinlightClient:
@@ -64,7 +67,7 @@ def test_default_intervals() -> None:
     assert cfg.max_message_bytes == 32 * 1024 * 1024 and cfg.connect_timeout == 30.0
     assert (cfg.reconnect_base_delay, cfg.reconnect_max_delay, cfg.long_backoff) == (1.0, 30.0, 60.0)
     assert not hasattr(cfg, "company_cache_size") and cfg.search_failed_threshold == 5
-    assert cfg.dedupe_cache_size == 1000 and cfg.max_pages == 10 and cfg.max_retries == 3
+    assert cfg.dedupe_cache_size == 10000 and cfg.max_pages == 10 and cfg.max_retries == 3
     assert cfg.retry_on_burst == "once" and cfg.burst_wait == 10.0
     assert not hasattr(cfg, "takeover")  # a stream option, not a config key
     assert cfg.quota_reconnect is True and cfg.quota_reconnect_interval == 3600.0
@@ -161,7 +164,7 @@ async def test_raw_reconnect_reports_first_seen_and_dedupe_survives(ws_server: W
     conn = await ws_server.next_connection()
     await conn.recv()
     await conn.send(ADMITTED)
-    await conn.send(frame("article.created", RAW_ARTICLE))
+    await conn.send(frame("article.created", RAW_ARTICLE, "evt_raw_1"))
     await consumer.wait_items(1)
     await conn.close(1001)
     await settle()
@@ -172,10 +175,10 @@ async def test_raw_reconnect_reports_first_seen_and_dedupe_survives(ws_server: W
     conn2 = await ws_server.next_connection()
     assert (await conn2.recv())["query"] == "x"
     await conn2.send(ADMITTED)
-    await conn2.send(frame("article.created", RAW_ARTICLE))  # replayed: must not come twice
+    await conn2.send(frame("article.created", RAW_ARTICLE, "evt_raw_1"))  # replayed: must not come twice
     other = copy.deepcopy(RAW_ARTICLE)
     other["id"], other["link"] = "other-id", "https://news.example.com/other"
-    await conn2.send(frame("article.created", other))
+    await conn2.send(frame("article.created", other, "evt_raw_2"))
     await consumer.wait_items(2)
     await settle(0.05)
     assert [i.data.id for i in consumer.items] == [RAW_ARTICLE["id"], "other-id"]
