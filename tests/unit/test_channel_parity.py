@@ -1,7 +1,6 @@
 """Channel parity: one filter set for search, stream and raw_stream; dedupe on eventId.
 
-Review Focus 1 to 5 of the phase plan are the tests marked RF-1 .. RF-5. Everything runs against the
-in-process WebSocket server and the fake clock, never the network.
+Everything runs against the in-process WebSocket server and the fake clock, never the network.
 """
 
 from __future__ import annotations
@@ -213,7 +212,7 @@ async def test_rejected_keys_never_dial(ws_server: WsServer, fake_clock: FakeClo
 
 
 # ---------------------------------------------------------------------------
-# RF-4: raw takes no enrichment filter and no include; nothing is sent quietly
+# Raw takes no enrichment filter and no include; nothing is sent quietly
 # ---------------------------------------------------------------------------
 
 
@@ -256,7 +255,7 @@ def test_rf4_the_type_checker_rejects_them_too(tmp_path: Any) -> None:
 
 
 # ---------------------------------------------------------------------------
-# RF-5: absent, false and [] reach the wire as the caller set them
+# Absent, false and [] reach the wire as the caller set them
 # ---------------------------------------------------------------------------
 
 
@@ -529,3 +528,19 @@ async def test_a_dropped_duplicate_leaves_last_seen_alone(ws_server: WsServer, f
     await settle(0.05)
     assert len(consumer.items) == 1 and stream.last_seen_at == seen
     await stream.close()
+
+
+# ---------------------------------------------------------------------------
+# errors[].issue: the detail's issue, else its constraints joined with ", "
+# ---------------------------------------------------------------------------
+
+
+def test_issue_is_the_detail_issue_else_the_constraints_joined_with_comma() -> None:
+    from finlight_client.errors import _issues_from
+
+    issues = _issues_from([
+        {"field": "a", "issue": "unknown field", "constraints": {"x": "one"}},
+        {"field": "b", "constraints": {"x": "one", "y": "two"}},
+        {"field": "c"},
+    ])
+    assert [i.issue for i in issues] == ["unknown field", "one, two", None]

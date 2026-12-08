@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime
-from typing import Any, Optional, TypedDict, Union
+from typing import Any, Literal, Optional, TypedDict, Union
 
 from ._timeutil import format_date, format_datetime
 from .errors import FinlightValidationError
@@ -159,13 +159,14 @@ class RawStreamParams(RawFilters, total=False):
 _RENAMED = {"language": "languages", "exclude_empty_content": "has_content", "source": "sources"}
 _V2_SWITCHES = ("include_content", "include_entities", "include_events", "extended")  # v2-switch
 _REST_ONLY = ("from_", "from", "to", "order_by", "order", "limit", "cursor")
+_Channel = Literal["search", "stream", "raw"]
 
 
 class UnknownKeyError(FinlightValidationError, TypeError):
     """An unknown keyword. Still a ``TypeError``, as an unknown keyword argument always was."""
 
 
-def _key_issue(channel: str, key: str) -> str:
+def _key_issue(channel: _Channel, key: str) -> str:
     if key in _RENAMED:
         return f"renamed to {_RENAMED[key]}"
     if key in _V2_SWITCHES:
@@ -181,7 +182,10 @@ def _key_issue(channel: str, key: str) -> str:
 
 
 def reject_unknown_keys(
-    method: str, channel: str, fields: Sequence[tuple[str, str, str]], values: Mapping[str, Any]
+    method: str,
+    channel: _Channel,
+    fields: Sequence[tuple[str, str, str]],
+    values: Mapping[str, Any],
 ) -> None:
     """Fail on the first key the channel does not take, before anything goes on the wire.
 

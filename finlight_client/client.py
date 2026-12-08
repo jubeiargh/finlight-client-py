@@ -116,7 +116,14 @@ class FinlightClient:
         reject_unknown_keys("stream", "stream", STREAM_FIELDS, params)
         frame = build_subscribe(STREAM_FIELDS, params)
         return self._make_stream(
-            frame, False, params, takeover, on_admitted, on_reconnect, on_error, on_quota_wait
+            frame,
+            False,
+            params,
+            takeover=takeover,
+            on_admitted=on_admitted,
+            on_reconnect=on_reconnect,
+            on_error=on_error,
+            on_quota_wait=on_quota_wait,
         )
 
     def raw_stream(
@@ -139,7 +146,14 @@ class FinlightClient:
         reject_unknown_keys("raw_stream", "raw", RAW_STREAM_FIELDS, params)
         frame = build_subscribe(RAW_STREAM_FIELDS, params)
         return self._make_stream(
-            frame, True, params, takeover, on_admitted, on_reconnect, on_error, on_quota_wait
+            frame,
+            True,
+            params,
+            takeover=takeover,
+            on_admitted=on_admitted,
+            on_reconnect=on_reconnect,
+            on_error=on_error,
+            on_quota_wait=on_quota_wait,
         )
 
     def _make_stream(
@@ -147,6 +161,7 @@ class FinlightClient:
         frame: dict[str, Any],
         raw: bool,
         params: Mapping[str, Any],
+        *,
         takeover: Any,
         on_admitted: Optional[Hook],
         on_reconnect: Optional[Hook],

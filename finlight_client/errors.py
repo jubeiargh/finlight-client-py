@@ -300,7 +300,7 @@ def _issues_from(value: Any) -> list[FieldIssue]:
             {str(k): str(v) for k, v in raw_constraints.items()} if isinstance(raw_constraints, dict) else None
         )
         if issue is None and constraints:
-            issue = "; ".join(constraints.values())
+            issue = ", ".join(constraints.values())
         issues.append(
             FieldIssue(
                 field=field if isinstance(field, str) else None,
